@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 进度条填充：主题蓝渐变（左深右浅），对齐桌面端渐变观感 -->
+<!-- 进度条填充：对齐桌面端 HistoryView 的紫粉渐变 (0.62,0.28,0.95) -> (0.95,0.32,0.72) -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <corners android:radius="3mm" />
     <gradient
         android:angle="0"
-        android:startColor="#4DA3FF"
-        android:endColor="#9CD2FF" />
+        android:startColor="#9E47F2"
+        android:endColor="#F252B8" />
 </shape>

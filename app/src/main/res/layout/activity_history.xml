@@ -27,6 +27,7 @@
             android:background="@drawable/st_accent_bar" />
 
         <TextView
+            android:id="@+id/tvHistTitle"
             android:layout_width="wrap_content"
             android:layout_height="@dimen/vs_50"
             android:drawablePadding="@dimen/vs_10"

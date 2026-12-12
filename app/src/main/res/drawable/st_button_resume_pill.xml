@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 「▶ 继续」胶囊按钮：与桌面端 HistoryView 同款紫粉渐变 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="3mm" />
+    <gradient
+        android:angle="0"
+        android:startColor="#9E47F2"
+        android:endColor="#F252B8" />
+</shape>

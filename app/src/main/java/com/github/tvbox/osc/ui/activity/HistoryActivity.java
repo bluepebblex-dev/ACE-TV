@@ -167,6 +167,14 @@ public class HistoryActivity extends BaseActivity {
             vodInfoList.add(vodInfo);
         }
         historyAdapter.setNewData(vodInfoList);
+
+        // 桌面端 HistoryView 标题为「继续看 N」
+        TextView tvTitle = findViewById(R.id.tvHistTitle);
+        if (tvTitle != null) {
+            tvTitle.setText(vodInfoList.isEmpty()
+                    ? getString(R.string.act_hist)
+                    : String.format(java.util.Locale.getDefault(), "%s %d", getString(R.string.act_hist), vodInfoList.size()));
+        }
     }
 
 

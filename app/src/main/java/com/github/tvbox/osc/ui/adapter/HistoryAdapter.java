@@ -46,9 +46,11 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
         View fill = helper.getView(R.id.progressFill);
         View track = helper.getView(R.id.progressTrack);
         TextView tvProgress = helper.getView(R.id.tvProgressText);
+        TextView tvPercent = helper.getView(R.id.tvPercent);
         if (total > 0 && cur >= 1) {
             track.setVisibility(View.VISIBLE);
             tvProgress.setVisibility(View.VISIBLE);
+            tvPercent.setVisibility(View.VISIBLE);
             final float ratio = Math.min(1f, Math.max(0f, (float) cur / total));
             final View fillRef = fill;
             // 首帧 track 宽度可能还是 -1(weight 未测量)，post 到测量完成后再设置填充宽度
@@ -63,9 +65,11 @@ public class HistoryAdapter extends BaseQuickAdapter<VodInfo, BaseViewHolder> {
                 }
             });
             tvProgress.setText(String.format(Locale.getDefault(), "第%d集 / %d集", cur, total));
+            tvPercent.setText(String.format(Locale.getDefault(), "%d%%", Math.round(ratio * 100)));
         } else {
             track.setVisibility(View.GONE);
             tvProgress.setVisibility(View.GONE);
+            tvPercent.setVisibility(View.GONE);
         }
 
         // 站点
