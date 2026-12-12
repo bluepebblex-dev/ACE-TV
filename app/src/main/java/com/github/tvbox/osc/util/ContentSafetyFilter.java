@@ -11,12 +11,13 @@ import java.util.regex.Pattern;
 /**
  * 家庭大屏内容安全硬拦截器（纯 Java，无 Android 依赖）。
  *
- * <p>四重防线：
+ * <p>五重防线：
  * <ol>
  *     <li>已知投毒/不可信站点黑名单（如 {@code myzy}）；</li>
- *     <li>流地址成人/色情域名硬拦截（如 {@code 18xav.cc} 等）；</li>
- *     <li>搜索与选源记录的伦理/成人/电影解说分类拦截；</li>
- *     <li>点播 VOD 清单超短假片拦截（含 {@code #EXT-X-ENDLIST} 且总时长 &lt; 90 秒，防色情引流短片抢跑）。</li>
+ *     <li>流地址成人/色情/博彩域名硬拦截（如 {@code 18xav.cc}、{@code bet365.com} 等）；</li>
+ *     <li>搜索与选源记录的伦理/成人/电影解说/博彩分类拦截；</li>
+ *     <li>点播 VOD 清单超短假片拦截（含 {@code #EXT-X-ENDLIST} 且总时长 &lt; 90 秒，防色情引流短片抢跑）；</li>
+ *     <li>博彩/彩票/网投标题特征拦截（防源数据污染，如"澳门xx官方"引流条目混进搜索结果）。</li>
  * </ol>
  */
 public final class ContentSafetyFilter {
@@ -45,6 +46,24 @@ public final class ContentSafetyFilter {
             "电影解说|影视解说|剧集解说|预告片|精彩片段"
     );
 
+    /**
+     * 博彩/彩票/网投标题与分类特征（防源数据污染）。
+     * 单列强特征词（博彩/六合彩/沙庭 等）直接命中；
+     * 易误伤的词（澳门/龙虎/彩票直播）要求搭配赌投语境词，避免误伤正片片名。
+     */
+    private static final Pattern GAMBLING_TITLE_PATTERN = Pattern.compile(
+            "博彩|賭博|賭場|赌场|赌博|六合彩|沙庭|沙廷|开元棋牌|网投|百家乐|轮盘|老虎机|"
+                    + "真人娱乐|真人荷官|ag真人|ag真龙|bet365|bet168|888casino|888bet|kaiyun|kayun|"
+                    + "彩票|开奖|龙虎(赌|投注|娱乐|直播)|澳门(赌场|娱乐|国际|彩票|开奖|投注|官网|皇冠|威尼斯|金沙)",
+            Pattern.CASE_INSENSITIVE
+    );
+
+    /** 博彩/彩票/网投域名特征（流地址拦截，只留精确品牌，避免误伤 ag28/mg1234 等正常标签） */
+    private static final Pattern GAMBLING_HOST_PATTERN = Pattern.compile(
+            "(?:^|[.-])(?:bet[0-9]{1,3}|188bet|28bet|888bet|918kiss|kaiyun|kayun|casino|baccarat|mg888|ag888|ag88)(?:$|[.-])",
+            Pattern.CASE_INSENSITIVE
+    );
+
     private static final Pattern COMMENTARY_TITLE_PATTERN = Pattern.compile(
             "\\[\\s*(?:电影解说|影视解说|解说)\\s*\\]|（\\s*(?:电影解说|解说)\\s*）"
     );
@@ -59,12 +78,21 @@ public final class ContentSafetyFilter {
         return BLOCKED_SOURCE_KEYS.contains(sourceKey.trim().toLowerCase(Locale.ROOT));
     }
 
-    /** 检查播放 URL 或清单内分片 URL 是否指向色情/成人域名 */
+    /** 检查播放 URL 或清单内分片 URL 是否指向色情/成人/博彩域名 */
     public static boolean isBlockedMediaUrl(String url) {
         if (url == null || url.trim().isEmpty()) return false;
         String host = extractHost(url);
         if (host.isEmpty()) return false;
-        return BLOCKED_HOST_PATTERN.matcher(host).find();
+        return BLOCKED_HOST_PATTERN.matcher(host).find()
+                || GAMBLING_HOST_PATTERN.matcher(host).find();
+    }
+
+    /** 检查条目标题/分类是否命中博彩引流特征（防源数据污染混入搜索结果） */
+    public static boolean isBlockedGamblingRecord(String typeName, String vodName) {
+        if (typeName != null && GAMBLING_TITLE_PATTERN.matcher(typeName).find()) {
+            return true;
+        }
+        return vodName != null && GAMBLING_TITLE_PATTERN.matcher(vodName).find();
     }
 
     /** 检查分类名是否属于伦理/成人/色情分类 */
@@ -85,6 +113,7 @@ public final class ContentSafetyFilter {
     public static boolean isBlockedRecord(String sourceKey, String typeName, String vodName) {
         if (isBlockedSourceKey(sourceKey)) return true;
         if (isBlockedAdultCategory(typeName)) return true;
+        if (isBlockedGamblingRecord(typeName, vodName)) return true;
         return isBlockedCommentary(typeName, vodName);
     }
 

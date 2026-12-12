@@ -140,9 +140,9 @@
     <string name="act_fav_sel">Select to Remove</string>
     <string name="act_fav_rm">Remove</string>
     <string name="act_drive">Drives</string>
-    <string name="act_hist">History</string>
-    <string name="st_empty_history">No watch history yet</string>
-    <string name="st_empty_history_hint">Titles you play will show up here</string>
+    <string name="act_hist">继续看</string>
+    <string name="st_empty_history">还没有播放记录</string>
+    <string name="st_empty_history_hint">看过的影片会自动记在这里，可接着上次的位置继续</string>
     <string name="st_empty_collect">No favorites yet</string>
     <string name="st_empty_collect_hint">Press Favorite on a detail page to add one</string>
     <string name="act_hist_sel">Select to Remove</string>

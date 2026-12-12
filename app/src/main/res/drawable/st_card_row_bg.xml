@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 历史续播行卡片：半透明底 + 圆角，聚焦时提亮 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/st_radius_card" />
+            <solid android:color="@color/st_surface_strong" />
+            <stroke android:width="@dimen/vs_2" android:color="?attr/color_theme" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/st_radius_card" />
+            <solid android:color="@color/st_surface" />
+        </shape>
+    </item>
+</selector>

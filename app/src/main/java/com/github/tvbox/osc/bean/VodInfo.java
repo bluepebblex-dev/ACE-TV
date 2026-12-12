@@ -54,6 +54,8 @@ public class VodInfo implements Serializable {
     public int playGroup = 0;
     public int playGroupCount = 0;
     public String playNote = "";
+    /** 历史记录的最近更新时间戳（毫秒，由 RoomDataManger 从 VodRecord.updateTime 回填；0 = 未知） */
+    public long recordUpdateMs = 0;
     public String sourceKey;
     public String playerCfg = "";
     public boolean reverseSort = false;

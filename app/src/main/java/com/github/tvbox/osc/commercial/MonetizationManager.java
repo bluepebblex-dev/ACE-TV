@@ -54,7 +54,7 @@ public class MonetizationManager {
     }
 
     public void refreshIfNeeded(Context context, boolean force) {
-        configRepository.refreshIfNeeded(context, force);
+        // ACE-TV: 上游远程广告配置拉取已禁用（不向第三方服务器请求广告位配置）
     }
 
     public CommercialConfig getConfig() {
@@ -71,8 +71,7 @@ public class MonetizationManager {
     }
 
     public void showAd(Activity activity, ViewGroup parent, AdPlacement placement) {
-        trackAdRequest(placement);
-        adProvider.showPlacement(activity, parent, placement);
+        // ACE-TV: 远程广告位已禁用（博彩等第三方广告不再展示）
     }
 
     /**

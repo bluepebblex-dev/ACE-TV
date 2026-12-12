@@ -18,7 +18,7 @@ import com.github.tvbox.osc.ui.dialog.ConfirmClearDialog;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.owen.tvrecyclerview.widget.TvRecyclerView;
-import com.owen.tvrecyclerview.widget.V7GridLayoutManager;
+import com.owen.tvrecyclerview.widget.V7LinearLayoutManager;
 
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -78,7 +78,8 @@ public class HistoryActivity extends BaseActivity {
         tvClear.setOnFocusChangeListener(pillFocus);
         mGridView = findViewById(R.id.mGridView);
         mGridView.setHasFixedSize(true);
-        mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, isBaseOnWidth() ? 5 : 6));
+        // ACE-TV: 对齐桌面端 HistoryView——单列列表（片名+进度条），替代原海报网格
+        mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext));
         historyAdapter = new HistoryAdapter();
         mGridView.setAdapter(historyAdapter);
         historyAdapter.setEmptyView(EmptyState.create(mGridView, R.string.st_empty_history, R.string.st_empty_history_hint));

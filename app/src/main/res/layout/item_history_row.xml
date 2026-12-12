@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 播放历史行：与桌面端 HistoryView 风格统一（单行卡片 + 进度条 + 集数 + 站点 + 上次时间） -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:background="@drawable/st_card_row_bg"
+        android:paddingLeft="@dimen/vs_30"
+        android:paddingRight="@dimen/vs_30"
+        android:paddingTop="@dimen/vs_15"
+        android:paddingBottom="@dimen/vs_15">
+
+        <!-- 第一行：片名 -->
+        <TextView
+            android:id="@+id/tvName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:text="片名"
+            android:textColor="@color/st_text_primary"
+            android:textSize="@dimen/ts_30"
+            android:textStyle="bold" />
+
+        <!-- 第二行：进度条 + 集数 + 站点 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_12"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <!-- 进度条槽（代码里按集数进度设置填充宽度） -->
+            <FrameLayout
+                android:id="@+id/progressTrack"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/vs_8"
+                android:layout_weight="1"
+                android:background="@drawable/st_progress_track">
+
+                <View
+                    android:id="@+id/progressFill"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/st_progress_fill" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvProgressText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/vs_15"
+                android:layout_marginLeft="@dimen/vs_15"
+                android:gravity="end"
+                android:minWidth="@dimen/vs_140"
+                android:textColor="@color/st_text_secondary"
+                android:textSize="@dimen/ts_24"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSite"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/vs_15"
+                android:layout_marginLeft="@dimen/vs_15"
+                android:singleLine="true"
+                android:textColor="@color/st_text_tertiary"
+                android:textSize="@dimen/ts_22" />
+        </LinearLayout>
+
+        <!-- 第三行：上次观看时间 -->
+        <TextView
+            android:id="@+id/tvLastSeen"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_10"
+            android:textColor="@color/st_text_tertiary"
+            android:textSize="@dimen/ts_22" />
+    </LinearLayout>
+
+    <!-- 删除模式遮罩（与 item_grid 一致） -->
+    <FrameLayout
+        android:id="@+id/delFrameLayout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/shape_user_delete"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="@dimen/vs_80"
+            android:layout_height="@dimen/vs_80"
+            android:layout_gravity="center"
+            android:src="@drawable/icon_delete" />
+    </FrameLayout>
+</FrameLayout>

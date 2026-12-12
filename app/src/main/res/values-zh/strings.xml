@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Summer TV</string>
+    <string name="app_name">ACE TV</string>
     <string name="app_home">首页</string>
     <string name="app_source">https://tv2.910501.xyz/api/tvbox/config?format=json&amp;mode=fast</string>
     <string name="commercial_config_url">https://tv2.910501.xyz/api/yiwantv/commercial/config</string>
@@ -139,9 +139,9 @@
     <string name="act_fav_sel">确定键删除当前选中收藏</string>
     <string name="act_fav_rm">删除收藏</string>
     <string name="act_drive">存储空间</string>
-    <string name="act_hist">历史记录</string>
-    <string name="st_empty_history">还没有观看记录</string>
-    <string name="st_empty_history_hint">播放过的影片会出现在这里</string>
+    <string name="act_hist">继续看</string>
+    <string name="st_empty_history">还没有播放记录</string>
+    <string name="st_empty_history_hint">看过的影片会自动记在这里，可接着上次的位置继续</string>
     <string name="st_empty_collect">还没有收藏</string>
     <string name="st_empty_collect_hint">在详情页按“收藏”即可加入</string>
     <string name="act_hist_sel">确定键删除当前选中记录</string>
@@ -155,7 +155,7 @@
     <string name="act_search_rem">清空</string>
     <string name="act_search_trend">热门搜索</string>
     <string name="act_search_txt">请输入要搜索的内容</string>
-    <string name="act_settings">Summer TV 设置</string>
+    <string name="act_settings">ACE TV 设置</string>
     <string name="act_home">首页</string>
     <string name="act_player">播放器</string>
     <string name="act_system">系统</string>
