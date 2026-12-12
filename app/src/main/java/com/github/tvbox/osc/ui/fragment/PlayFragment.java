@@ -54,6 +54,10 @@ import com.github.tvbox.osc.bean.ParseBean;
 import com.github.tvbox.osc.bean.SourceBean;
 import com.github.tvbox.osc.bean.SubtitleBean;
 import com.github.tvbox.osc.bean.VodInfo;
+import com.github.tvbox.osc.cast.CastDevice;
+import com.github.tvbox.osc.cast.CastControlEvent;
+import com.github.tvbox.osc.cast.CastProtocol;
+import com.github.tvbox.osc.cast.CastStateHolder;
 import com.github.tvbox.osc.cache.CacheManager;
 import com.github.tvbox.osc.cache.RoomDataManger;
 import com.github.tvbox.osc.event.RefreshEvent;
@@ -73,6 +77,7 @@ import com.github.tvbox.osc.server.RemoteServer;
 import com.github.tvbox.osc.subtitle.model.Subtitle;
 import com.github.tvbox.osc.ui.activity.DetailActivity;
 import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
+import com.github.tvbox.osc.ui.dialog.CastDialog;
 import com.github.tvbox.osc.ui.dialog.DanmuSettingDialog;
 import com.github.tvbox.osc.ui.dialog.SearchSubtitleDialog;
 import com.github.tvbox.osc.ui.dialog.SelectDialog;
@@ -332,6 +337,11 @@ public class PlayFragment extends BaseLazyFragment {
             }
 
             @Override
+            public void openCast() {
+                showCastDialog();
+            }
+
+            @Override
             public void playStarted() {
                 onFirstFrame();
             }
@@ -427,6 +437,7 @@ public class PlayFragment extends BaseLazyFragment {
             @Override
             public void prepared() {
                 initSubtitleView();
+                onCastPrepared();
             }
 
         });
@@ -1258,6 +1269,173 @@ public class PlayFragment extends BaseLazyFragment {
         mController.setPlayerConfig(mVodPlayerCfg);
     }
 
+    // ==================== 投屏发送（本机 -> 其他电视/盒子） ====================
+
+    /** 记住当前投着的设备，再点投屏按钮时直接进遥控面板 */
+    private CastDevice castDevice;
+
+    private String currentEpisodeName() {
+        try {
+            VodInfo.VodSeries vs = mVodInfo.seriesMap.get(mVodInfo.playFlag).get(mVodInfo.getplayIndex());
+            return vs == null || vs.name == null ? "" : vs.name;
+        } catch (Throwable th) {
+            return "";
+        }
+    }
+
+    private String headersJsonOf(HashMap<String, String> headers) {
+        if (headers == null || headers.isEmpty()) return "";
+        JSONObject o = new JSONObject();
+        try {
+            for (Map.Entry<String, String> e : headers.entrySet()) {
+                o.put(e.getKey(), e.getValue());
+            }
+        } catch (Throwable ignored) {
+        }
+        return o.toString();
+    }
+
+    /** 播控栏投屏按钮：把当前这一集（含进度）推到另一台设备 */
+    private void showCastDialog() {
+        if (mActivity == null) mActivity = getActivity();
+        if (mActivity == null || mActivity.isFinishing()) return;
+        if (isCastMode()) {
+            Toast.makeText(mActivity, "本机正在接收投屏", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String url = videoURL != null ? videoURL : currentPlayUrl;
+        if (url == null || url.length() == 0) {
+            Toast.makeText(mActivity, "还没开始播放，稍等一下再投", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        CastDialog.Source src = new CastDialog.Source();
+        src.url = url;
+        src.title = mVodInfo == null || mVodInfo.name == null ? "" : mVodInfo.name;
+        src.episode = currentEpisodeName();
+        src.sourceKey = mVodInfo == null || mVodInfo.sourceKey == null ? "" : mVodInfo.sourceKey;
+        src.vodId = mVodInfo == null || mVodInfo.id == null ? "" : mVodInfo.id;
+        src.headersJson = headersJsonOf(currentPlayHeaders);
+        src.positionMs = mVideoView == null ? 0 : mVideoView.getCurrentPosition();
+
+        CastDialog dialog = new CastDialog(mActivity, src, castDevice, new CastDialog.Listener() {
+            @Override
+            public void onCastStarted(CastDevice device) {
+                castDevice = device;
+                // 手机上不再出声，避免两边同时播
+                if (mVideoView != null && mVideoView.isPlaying()) mVideoView.pause();
+                if (mActivity != null) {
+                    Toast.makeText(mActivity, "已投到 " + device.displayName(), Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onCastStopped() {
+                castDevice = null;
+                if (mVideoView != null) mVideoView.start();
+            }
+        });
+        dialog.show();
+    }
+
+    // ==================== 投屏接收（手机 -> 电视） ====================
+    /** 投屏模式：手机推来的是已解析直链，PlayFragment 不回源站解析 */
+    private boolean isCastMode() {
+        return mVodInfo != null && CastProtocol.FLAG_CAST.equals(mVodInfo.playFlag);
+    }
+
+    /** 手机端带过来的请求头（部分源需要 Referer/UA 才能播） */
+    private HashMap<String, String> castHeadersFromArgs() {
+        Bundle args = getArguments();
+        if (args == null) return null;
+        String json = args.getString("castHeaders");
+        if (json == null || json.trim().isEmpty()) return null;
+        try {
+            JSONObject o = new JSONObject(json);
+            HashMap<String, String> headers = new HashMap<>();
+            java.util.Iterator<String> it = o.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                headers.put(k, o.optString(k, ""));
+            }
+            return headers;
+        } catch (Throwable th) {
+            return null;
+        }
+    }
+
+    /** 手机端播放到哪，电视就接着播 */
+    private long castStartPosition() {
+        Bundle args = getArguments();
+        return args == null ? 0 : args.getLong("castPosition", 0);
+    }
+
+    /** 播放器就绪：接续手机进度，并开始向手机回报状态 */
+    private void onCastPrepared() {
+        if (!isCastMode() || mVideoView == null) return;
+        long target = castStartPosition();
+        if (target > 1000) {
+            mVideoView.seekTo(target);
+        }
+        CastStateHolder.setCasting(true);
+        startCastStateLoop();
+    }
+
+    private void startCastStateLoop() {
+        mHandler.removeCallbacks(castStateLoop);
+        mHandler.postDelayed(castStateLoop, 500);
+    }
+
+    /** 每秒把进度/时长/播放状态写进 CastStateHolder，手机端轮询 /cast/state 读取 */
+    private final Runnable castStateLoop = new Runnable() {
+        @Override
+        public void run() {
+            if (!isCastMode() || mVideoView == null || !isAdded()) return;
+            try {
+                CastStateHolder.update(mVideoView.isPlaying(),
+                        mVideoView.getCurrentPosition(), mVideoView.getDuration());
+            } catch (Throwable ignored) {
+            }
+            mHandler.postDelayed(this, 1000);
+        }
+    };
+
+    private void stopCastStateLoop() {
+        if (mHandler != null) mHandler.removeCallbacks(castStateLoop);
+    }
+
+    /** 手机端遥控指令由 EventBus 送来，这里直接操作本机播放器 */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onCastControl(CastControlEvent event) {
+        if (event == null) return;
+        if (CastProtocol.CMD_STOP.equals(event.cmd)) {
+            stopCastStateLoop();
+            CastStateHolder.setCasting(false);
+            if (mVideoView != null) mVideoView.release();
+            finishStandaloneHost();
+            return;
+        }
+        if (mVideoView == null || mController == null) return;
+        switch (event.cmd) {
+            case CastProtocol.CMD_PAUSE:
+                if (mVideoView.isPlaying()) mController.togglePlay();
+                break;
+            case CastProtocol.CMD_RESUME:
+                if (!mVideoView.isPlaying()) mController.togglePlay();
+                break;
+            case CastProtocol.CMD_SEEK:
+                mVideoView.seekTo(event.longValue());
+                break;
+            case CastProtocol.CMD_NEXT:
+                playNext(false);
+                break;
+            case CastProtocol.CMD_PREV:
+                playPrevious();
+                break;
+            default:
+                break;
+        }
+    }
+
     public boolean onBackPressed() {
         return mController.onBackPressed();
     }
@@ -1307,6 +1485,8 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        stopCastStateLoop();
+        if (isCastMode()) CastStateHolder.setCasting(false);
         if(executorService!=null){
             executorService.shutdownNow();
             executorService = null;
@@ -1800,6 +1980,14 @@ public class PlayFragment extends BaseLazyFragment {
         if (reset) {
             CacheManager.delete(MD5.string2MD5(progressKey), 0);
             CacheManager.delete(MD5.string2MD5(subtitleCacheKey), "");
+        }
+        // 投屏：手机推送的是已解析好的直链，直接起播，不回源站重新解析
+        if (CastProtocol.FLAG_CAST.equals(mVodInfo.playFlag)) {
+            mController.showParse(false);
+            CastStateHolder.setCasting(true);
+            CastStateHolder.setTitle(mVodInfo.name, vs.name);
+            playUrl(vs.url, castHeadersFromArgs());
+            return;
         }
         if (vs.url.startsWith("tvbox-drive://")) {
             progressKey = vs.url.replace("tvbox-drive://", "");

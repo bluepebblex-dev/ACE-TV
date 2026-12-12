@@ -289,6 +289,7 @@ public class VodController extends BaseController {
     LinearLayout mPauseBtn;
     ImageView mPauseImg;
     LinearLayout mNextBtn;
+    LinearLayout mCastBtn;
     float mSpeed;
     LinearLayout mPlayerRetry;
     TextView mWrongSourceBtn;
@@ -568,6 +569,17 @@ public class VodController extends BaseController {
                 hideBottom();
             }
         });
+        // Button : CAST to TV --------------------------------------------
+        mCastBtn = findViewById(R.id.play_cast);
+        if (mCastBtn != null) {
+            mCastBtn.setOnClickListener(new OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (listener != null) listener.openCast();
+                    hideBottom();
+                }
+            });
+        }
         // Button : SPEED of video --------------------------------------
         mFFwdBtn.setOnClickListener(new OnClickListener() {
             @Override
@@ -1125,6 +1137,9 @@ public class VodController extends BaseController {
         void openVideo();
 
         void showDanmuSetting();
+
+        /** 用户在播控栏点了投屏：把当前这一集推到手机选中的电视/盒子 */
+        void openCast();
 
         /** 首次进入播放状态（首帧），用于统计起播耗时 */
         void playStarted();

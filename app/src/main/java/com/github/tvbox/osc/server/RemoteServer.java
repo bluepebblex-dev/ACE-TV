@@ -9,6 +9,9 @@ import android.util.Base64;
 
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.base.App;
+import com.github.tvbox.osc.cast.CastProtocol;
+import com.github.tvbox.osc.cast.CastStateHolder;
+import com.github.tvbox.osc.cast.CastUdpResponder;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.event.ServerEvent;
 import com.github.tvbox.osc.util.FileUtils;
@@ -211,6 +214,27 @@ public class RemoteServer extends NanoHTTPD {
                     if (process.isRequest(session, fileName)) {
                         return process.doResponse(session, fileName, session.getParms(), null);
                     }
+                }
+                if (fileName.equals(CastProtocol.PATH_HELLO)) {
+                    // 投屏发现的能力确认：手机扫网段时靠它判断这台是不是 ACE TV
+                    org.json.JSONObject hello = new org.json.JSONObject();
+                    try {
+                        hello.put("app", "ACE TV");
+                        hello.put("name", CastUdpResponder.deviceName());
+                        hello.put("model", android.os.Build.MODEL == null ? "" : android.os.Build.MODEL);
+                        hello.put("port", serverPort);
+                        hello.put("api", 1);
+                        hello.put("casting", CastStateHolder.isCasting());
+                    } catch (JSONException e) {
+                        e.printStackTrace();
+                    }
+                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                            "application/json; charset=utf-8", hello.toString());
+                }
+                if (fileName.equals(CastProtocol.PATH_STATE)) {
+                    // 手机端轮询播放进度，用来画遥控面板
+                    return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                            "application/json; charset=utf-8", CastStateHolder.toJson());
                 }
                 if (fileName.equals("/media")) {
                     JSONObject jsonObject = new JSONObject();

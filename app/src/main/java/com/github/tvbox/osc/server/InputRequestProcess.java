@@ -67,11 +67,38 @@ public class InputRequestProcess implements RequestProcess {
                             mDataReceiver.onMirrorReceived(params.get("id").trim(), params.get("sourceKey").trim());
                             return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "mirrored");
                         }
+                        case "cast": {
+                            // 手机投屏：直链直起播
+                            String url = trim(params.get("url"));
+                            if (url.isEmpty() || !(url.startsWith("http://") || url.startsWith("https://"))) {
+                                return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "bad url");
+                            }
+                            long pos = 0;
+                            try {
+                                pos = Long.parseLong(trim(params.get("position")));
+                            } catch (Throwable ignored) {
+                            }
+                            mDataReceiver.onCastReceived(url, trim(params.get("title")),
+                                    trim(params.get("sub")), pos, trim(params.get("headers")));
+                            return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "casting");
+                        }
+                        case "ctl": {
+                            String cmd = trim(params.get("cmd"));
+                            if (cmd.isEmpty()) {
+                                return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "bad cmd");
+                            }
+                            mDataReceiver.onCtlReceived(cmd, trim(params.get("value")));
+                            return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "ok");
+                        }
                     }
                 }
                 return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.OK, "ok");
             default:
                 return RemoteServer.createPlainTextResponse(NanoHTTPD.Response.Status.NOT_FOUND, "Error 404, file not found.");
         }
+    }
+
+    private static String trim(String s) {
+        return s == null ? "" : s.trim();
     }
 }

@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 投屏弹窗：上半段是设备选择，下半段是投屏后的遥控面板 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/vs_600"
+    android:layout_height="wrap_content"
+    android:background="@drawable/box_controller_bottom_bg"
+    android:orientation="vertical"
+    android:padding="@dimen/vs_20">
+
+    <!-- ===== 第一段：设备选择 ===== -->
+    <LinearLayout
+        android:id="@+id/llCastPicker"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="投屏到"
+            android:textColor="@color/st_text_primary"
+            android:textSize="@dimen/ts_34"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvCastHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_8"
+            android:text="正在查找同一 Wi-Fi 下的电视…"
+            android:textColor="@color/st_text_secondary"
+            android:textSize="@dimen/ts_20" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/vs_300"
+            android:layout_marginTop="@dimen/vs_12"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/llCastDevices"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_10"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/etCastIp"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/vs_55"
+                android:layout_weight="1"
+                android:background="@drawable/button_dialog_vod"
+                android:hint="手动输入 IP，如 192.168.50.213"
+                android:inputType="text"
+                android:paddingStart="@dimen/vs_12"
+                android:paddingEnd="@dimen/vs_12"
+                android:singleLine="true"
+                android:textColor="@color/st_text_primary"
+                android:textSize="@dimen/ts_18" />
+
+            <TextView
+                android:id="@+id/btnCastManual"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/vs_55"
+                android:layout_marginStart="@dimen/vs_10"
+                android:background="@drawable/button_dialog_vod"
+                android:gravity="center"
+                android:paddingStart="@dimen/vs_20"
+                android:paddingEnd="@dimen/vs_20"
+                android:text="连接"
+                android:textColor="@color/st_text_primary"
+                android:textSize="@dimen/ts_20" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- ===== 第二段：遥控面板 ===== -->
+    <LinearLayout
+        android:id="@+id/llCastRemote"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvRemoteDevice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="正在投屏到 电视"
+            android:textColor="@color/st_text_primary"
+            android:textSize="@dimen/ts_30"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvRemoteTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_8"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text=""
+            android:textColor="@color/st_text_secondary"
+            android:textSize="@dimen/ts_20" />
+
+        <SeekBar
+            android:id="@+id/sbRemote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_15"
+            android:max="1000"
+            android:progress="0" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvRemoteTime"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="00:00 / 00:00"
+                android:textColor="@color/st_text_secondary"
+                android:textSize="@dimen/ts_18" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_14"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnRemotePause"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/vs_55"
+                android:layout_weight="1"
+                android:background="@drawable/button_dialog_vod"
+                android:gravity="center"
+                android:text="暂停"
+                android:textColor="@color/st_text_primary"
+                android:textSize="@dimen/ts_20" />
+
+            <TextView
+                android:id="@+id/btnRemoteNext"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/vs_55"
+                android:layout_marginStart="@dimen/vs_8"
+                android:layout_weight="1"
+                android:background="@drawable/button_dialog_vod"
+                android:gravity="center"
+                android:text="下一集"
+                android:textColor="@color/st_text_primary"
+                android:textSize="@dimen/ts_20" />
+
+            <TextView
+                android:id="@+id/btnRemoteStop"
+                android:layout_width="0dp"
+                android:layout_height="@dimen/vs_55"
+                android:layout_marginStart="@dimen/vs_8"
+                android:layout_weight="1"
+                android:background="@drawable/button_dialog_vod"
+                android:gravity="center"
+                android:text="停止"
+                android:textColor="@color/st_text_primary"
+                android:textSize="@dimen/ts_20" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
