@@ -18,6 +18,7 @@ import me.jessyan.autosize.utils.AutoSizeUtils;
 
 public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHolder> {
     private SearchAdapter.QualityLabelProvider qualityLabelProvider;
+    private SearchAdapter.SpeedProvider speedProvider;
 
     public FastSearchAdapter() {
         super(R.layout.item_search, new ArrayList<>());
@@ -25,6 +26,10 @@ public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
 
     public void setQualityLabelProvider(SearchAdapter.QualityLabelProvider provider) {
         this.qualityLabelProvider = provider;
+    }
+
+    public void setSpeedProvider(SearchAdapter.SpeedProvider provider) {
+        this.speedProvider = provider;
     }
 
     @Override
@@ -49,5 +54,7 @@ public class FastSearchAdapter extends BaseQuickAdapter<Movie.Video, BaseViewHol
         } else {
             ivThumb.setImageResource(R.drawable.img_loading_placeholder);
         }
+        int kbps = speedProvider == null ? 0 : speedProvider.getKbps(item);
+        SearchAdapter.bindSpeedBadge(helper, kbps);
     }
 }

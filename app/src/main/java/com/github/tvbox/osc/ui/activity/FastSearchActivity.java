@@ -288,6 +288,7 @@ public class FastSearchActivity extends BaseActivity {
 
         searchAdapter = new FastSearchAdapter();
         searchAdapter.setQualityLabelProvider(video -> streamFilter == null ? "" : streamFilter.getQualityLabel(video));
+        searchAdapter.setSpeedProvider(video -> streamFilter == null ? 0 : streamFilter.getKbps(video));
         mGridView.setAdapter(searchAdapter);
 
         searchAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
@@ -300,6 +301,7 @@ public class FastSearchActivity extends BaseActivity {
         mGridViewFilter.setLayoutManager(new V7GridLayoutManager(this.mContext, 5));
         searchAdapterFilter = new FastSearchAdapter();
         searchAdapterFilter.setQualityLabelProvider(video -> streamFilter == null ? "" : streamFilter.getQualityLabel(video));
+        searchAdapterFilter.setSpeedProvider(video -> streamFilter == null ? 0 : streamFilter.getKbps(video));
         mGridViewFilter.setAdapter(searchAdapterFilter);
         searchAdapterFilter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override

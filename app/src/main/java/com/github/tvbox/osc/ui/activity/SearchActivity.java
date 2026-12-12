@@ -315,6 +315,7 @@ public class SearchActivity extends BaseActivity {
             mGridView.setLayoutManager(new V7GridLayoutManager(this.mContext, 4));
         searchAdapter = new SearchAdapter();
         searchAdapter.setQualityLabelProvider(video -> streamFilter == null ? "" : streamFilter.getQualityLabel(video));
+        searchAdapter.setSpeedProvider(video -> streamFilter == null ? 0 : streamFilter.getKbps(video));
         mGridView.setAdapter(searchAdapter);
         searchAdapter.setOnItemClickListener(new BaseQuickAdapter.OnItemClickListener() {
             @Override

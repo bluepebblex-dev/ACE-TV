@@ -63,13 +63,20 @@ public final class StreamProbe {
         public final VideoQuality quality;
         public final String resolvedPlayUrl;
         public final String warmedSegmentUrl;
+        /** 首分片实测吞吐（KB/s）。0 表示未知（非分片流 / 未测到）。用于搜索结果红黄绿速标。 */
+        public final int kbps;
 
         public Result(Status status, long latencyMs, String reason, String matchedFlag) {
-            this(status, latencyMs, reason, matchedFlag, VideoQuality.UNKNOWN, null, null);
+            this(status, latencyMs, reason, matchedFlag, VideoQuality.UNKNOWN, null, null, 0);
         }
 
         public Result(Status status, long latencyMs, String reason, String matchedFlag,
                       VideoQuality quality, String resolvedPlayUrl, String warmedSegmentUrl) {
+            this(status, latencyMs, reason, matchedFlag, quality, resolvedPlayUrl, warmedSegmentUrl, 0);
+        }
+
+        public Result(Status status, long latencyMs, String reason, String matchedFlag,
+                      VideoQuality quality, String resolvedPlayUrl, String warmedSegmentUrl, int kbps) {
             this.status = status;
             this.latencyMs = latencyMs;
             this.reason = reason;
@@ -77,6 +84,7 @@ public final class StreamProbe {
             this.quality = quality == null ? VideoQuality.UNKNOWN : quality;
             this.resolvedPlayUrl = resolvedPlayUrl;
             this.warmedSegmentUrl = warmedSegmentUrl;
+            this.kbps = kbps;
         }
 
         public boolean isPlayable() {
@@ -84,7 +92,7 @@ public final class StreamProbe {
         }
 
         public Result withFlag(String flag) {
-            return new Result(status, latencyMs, reason, flag, quality, resolvedPlayUrl, warmedSegmentUrl);
+            return new Result(status, latencyMs, reason, flag, quality, resolvedPlayUrl, warmedSegmentUrl, kbps);
         }
     }
 
@@ -354,8 +362,9 @@ public final class StreamProbe {
                 return new Result(Status.FAILED, System.currentTimeMillis() - startMs, "segment is html", null);
             }
             VideoQuality quality = parseSegmentQuality(seg.bytes, seg.bytes.length, aesKeyBytes, firstSeg.aesIv);
+            int kbps = kbpsOf(seg.bytes.length, seg.elapsedMs);
             return new Result(Status.PLAYABLE, System.currentTimeMillis() - startMs, "ok", null,
-                    quality, mediaReqUrl, null);
+                    quality, mediaReqUrl, null, kbps);
         } catch (Throwable t) {
             return new Result(Status.FAILED, System.currentTimeMillis() - startMs, t.getClass().getSimpleName(), null);
         }
@@ -546,12 +555,25 @@ public final class StreamProbe {
         final String finalUrl;
         final String contentType;
         final byte[] bytes;
+        /** 本次下载耗时（毫秒），用于换算首分片吞吐 KB/s */
+        final long elapsedMs;
 
         FetchResult(String finalUrl, String contentType, byte[] bytes) {
+            this(finalUrl, contentType, bytes, 0L);
+        }
+
+        FetchResult(String finalUrl, String contentType, byte[] bytes, long elapsedMs) {
             this.finalUrl = finalUrl;
             this.contentType = contentType;
             this.bytes = bytes;
+            this.elapsedMs = elapsedMs;
         }
+    }
+
+    /** 由「拉到的字节数 + 耗时」换算吞吐 KB/s；耗时 0 或字节 0 时返回 0（未知）。 */
+    static int kbpsOf(int byteCount, long elapsedMs) {
+        if (byteCount <= 0 || elapsedMs <= 0) return 0;
+        return (int) ((byteCount / 1024.0) / (elapsedMs / 1000.0));
     }
 
     private static Request buildRequest(String url, Map<String, String> headers, int rangeMaxBytes) {
@@ -576,6 +598,7 @@ public final class StreamProbe {
         if (cancelled != null && cancelled.get()) return null;
         Request req = buildRequest(url, headers, useRange ? maxBytes : -1);
         Call call = httpClient().newCall(req);
+        long t0 = android.os.SystemClock.elapsedRealtime();
         try (Response resp = call.execute()) {
             if (cancelled != null && cancelled.get()) return null;
             int code = resp.code();
@@ -585,7 +608,8 @@ public final class StreamProbe {
             byte[] bytes = readUpTo(body.byteStream(), maxBytes, cancelled);
             String finalUrl = resp.request().url().toString();
             String ct = resp.header("Content-Type", "");
-            return new FetchResult(finalUrl, ct, bytes);
+            long elapsed = android.os.SystemClock.elapsedRealtime() - t0;
+            return new FetchResult(finalUrl, ct, bytes, elapsed);
         }
     }
 

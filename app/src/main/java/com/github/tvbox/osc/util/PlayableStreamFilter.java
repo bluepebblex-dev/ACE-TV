@@ -48,12 +48,19 @@ public final class PlayableStreamFilter {
         public final String matchedFlag;
         public final VideoQuality quality;
         public final long latencyMs;
+        /** 首分片实测吞吐（KB/s），用于搜索结果红黄绿速标；0 表示未测到。 */
+        public final int kbps;
 
         Preloaded(VodInfo vodInfo, String matchedFlag, VideoQuality quality, long latencyMs) {
+            this(vodInfo, matchedFlag, quality, latencyMs, 0);
+        }
+
+        Preloaded(VodInfo vodInfo, String matchedFlag, VideoQuality quality, long latencyMs, int kbps) {
             this.vodInfo = vodInfo;
             this.matchedFlag = matchedFlag;
             this.quality = quality == null ? VideoQuality.UNKNOWN : quality;
             this.latencyMs = latencyMs;
+            this.kbps = kbps;
         }
     }
 
@@ -129,6 +136,12 @@ public final class PlayableStreamFilter {
         return pre == null || pre.latencyMs <= 0 ? Long.MAX_VALUE : pre.latencyMs;
     }
 
+    /** 首分片实测吞吐（KB/s）；未测到返回 0。供搜索结果红黄绿速标。 */
+    public int getKbps(Movie.Video video) {
+        Preloaded pre = getPreloaded(video);
+        return pre == null ? 0 : pre.kbps;
+    }
+
     public boolean isEarlyStopped() {
         return fhdVerifiedCount.get() >= EARLY_STOP_FHD_COUNT;
     }
@@ -200,7 +213,8 @@ public final class PlayableStreamFilter {
                         StreamProbe.Result res = StreamProbe.probeVod(
                                 info, video.sourceKey, 2, StreamProbe.ProbeMode.LIGHT, null, token);
                         if (res.isPlayable() && !token.get()) {
-                            preloadedMap.put(itemKey(video), new Preloaded(info, res.matchedFlag, res.quality, res.latencyMs));
+                            preloadedMap.put(itemKey(video),
+                                    new Preloaded(info, res.matchedFlag, res.quality, res.latencyMs, res.kbps));
                             if (res.quality != null
                                     && (res.quality.tier == VideoQuality.Tier.UHD_4K
                                     || res.quality.tier == VideoQuality.Tier.FHD_1080P)) {
