@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Summer TV</string>
+    <string name="app_name">ACE TV</string>
     <string name="app_home">Home</string>
     <string name="app_source">https://tv2.910501.xyz/api/tvbox/config?format=json&amp;mode=fast</string>
     <string name="commercial_config_url">https://tv2.910501.xyz/api/yiwantv/commercial/config</string>
@@ -156,7 +156,7 @@
     <string name="act_search_rem">Clear</string>
     <string name="act_search_trend">Trending</string>
     <string name="act_search_txt">Enter Search Title</string>
-    <string name="act_settings">Summer TV Settings</string>
+    <string name="act_settings">ACE TV Settings</string>
     <string name="act_home">Home</string>
     <string name="act_player">Player</string>
     <string name="act_system">System</string>
