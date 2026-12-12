@@ -1300,7 +1300,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (mActivity == null) mActivity = getActivity();
         if (mActivity == null || mActivity.isFinishing()) return;
         if (isCastMode()) {
-            Toast.makeText(mActivity, "本机正在接收投屏", Toast.LENGTH_SHORT).show();
+            showStopReceivingDialog();
             return;
         }
         String url = videoURL != null ? videoURL : currentPlayUrl;
@@ -1338,6 +1338,27 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     // ==================== 投屏接收（手机 -> 电视） ====================
+    /**
+     * 本机正作为接收端时点了投屏按钮。
+     *
+     * <p>只弹一句 Toast 会让人卡在这里没法出去，这里给一条明确的退出通道。
+     */
+    private void showStopReceivingDialog() {
+        try {
+            new android.app.AlertDialog.Builder(mActivity)
+                    .setTitle("本机正在接收投屏")
+                    .setMessage("这台设备正在播放其他设备投过来的内容。要停止接收、回到本机播放吗？")
+                    .setPositiveButton("停止接收", (d, w) -> {
+                        CastStateHolder.setCasting(false);
+                        if (mActivity != null && !mActivity.isFinishing()) mActivity.finish();
+                    })
+                    .setNegativeButton("继续看", null)
+                    .show();
+        } catch (Throwable th) {
+            Toast.makeText(mActivity, "本机正在接收投屏", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     /** 投屏模式：手机推来的是已解析直链，PlayFragment 不回源站解析 */
     private boolean isCastMode() {
         return mVodInfo != null && CastProtocol.FLAG_CAST.equals(mVodInfo.playFlag);

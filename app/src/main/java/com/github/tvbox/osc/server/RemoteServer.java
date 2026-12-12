@@ -9,6 +9,7 @@ import android.util.Base64;
 
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.base.App;
+import com.github.tvbox.osc.cast.CastIdentity;
 import com.github.tvbox.osc.cast.CastProtocol;
 import com.github.tvbox.osc.cast.CastStateHolder;
 import com.github.tvbox.osc.cast.CastUdpResponder;
@@ -225,6 +226,7 @@ public class RemoteServer extends NanoHTTPD {
                         hello.put("port", serverPort);
                         hello.put("api", 1);
                         hello.put("casting", CastStateHolder.isCasting());
+                        hello.put("id", CastIdentity.localId());
                     } catch (JSONException e) {
                         e.printStackTrace();
                     }

@@ -107,12 +107,18 @@ public class CastSender {
                             String text = new String(in.getData(), 0, in.getLength(), "UTF-8").trim();
                             if (!text.startsWith(CastProtocol.DISCOVERY_REPLY_PREFIX)) continue;
                             JSONObject info = new JSONObject(text.substring(CastProtocol.DISCOVERY_REPLY_PREFIX.length()).trim());
+                            String devIp = in.getAddress().getHostAddress();
+                            // 广播会绕回本机：本机 9979 同样在监听，会应答自己一次。
+                            // 不过滤就会出现「本机」并把用户投到自己身上。
+                            if (CastIdentity.isSelf(info.optString("id", ""))) continue;
+                            if (devIp.equals(ip)) continue;
                             CastDevice dev = new CastDevice(
                                     info.optString("name", ""),
-                                    in.getAddress().getHostAddress(),
+                                    devIp,
                                     info.optInt("port", 9978),
                                     "udp");
                             dev.model = info.optString("model", "");
+                            dev.id = info.optString("id", "");
                             if (found.put(dev.key(), dev) == null) {
                                 main.post(() -> callback.onFound(dev));
                             }
@@ -196,6 +202,8 @@ public class CastSender {
             if (!"ACE TV".equals(o.optString("app"))) return null;
             CastDevice dev = new CastDevice(o.optString("name", host), host, port, "tcp");
             dev.model = o.optString("model", "");
+            dev.id = o.optString("id", "");
+            if (CastIdentity.isSelf(dev.id)) return null;
             return dev;
         } catch (Throwable th) {
             return null;

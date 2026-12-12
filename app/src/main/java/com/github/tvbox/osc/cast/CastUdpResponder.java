@@ -97,6 +97,7 @@ public class CastUdpResponder {
             o.put("model", Build.MODEL == null ? "" : Build.MODEL);
             o.put("port", httpPort);
             o.put("api", 1);
+            o.put("id", CastIdentity.localId());
         } catch (Throwable ignored) {
         }
         return o.toString();
