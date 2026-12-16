@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 换台右上角绿色序号：半透明黑底 + 绿色描边 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/color_000000_80" />
+    <stroke
+        android:width="2dp"
+        android:color="@color/live_channel_badge" />
+    <corners android:radius="12dp" />
+</shape>

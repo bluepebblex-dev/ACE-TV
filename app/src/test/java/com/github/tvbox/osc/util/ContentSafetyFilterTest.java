@@ -20,21 +20,26 @@ public class ContentSafetyFilterTest {
     }
 
     @Test
-    public void blocksMyzyAndAdultOrCommentaryRecords() {
+    public void blocksPoisonedSourceAndGamblingOnly() {
         assertTrue(ContentSafetyFilter.isBlockedSourceKey("myzy"));
         assertTrue(ContentSafetyFilter.isBlockedSourceKey("MYZY"));
         assertFalse(ContentSafetyFilter.isBlockedSourceKey("dyttzy"));
 
-        assertTrue(ContentSafetyFilter.isBlockedRecord("dyttzy", "伦理片", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("dyttzy", "福利", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("dyttzy", "三级片", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("zuid", "写真热舞", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("zuid", "港台三级", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("zuid", "日本伦理", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("mdzy", "里番动漫", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("bfzy", "理论片", "某片"));
-        assertTrue(ContentSafetyFilter.isBlockedRecord("rycj", "电影解说", "欢迎来龙餐馆[电影解说]"));
+        // 内容分级过滤已按用户要求摘除（2026-12-13）：伦理/三级/写真/解说条目不再被拦截
+        assertFalse(ContentSafetyFilter.isBlockedRecord("dyttzy", "伦理片", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("dyttzy", "福利", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("dyttzy", "三级片", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("zuid", "写真热舞", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("zuid", "港台三级", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("zuid", "日本伦理", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("mdzy", "里番动漫", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("bfzy", "理论片", "某片"));
+        assertFalse(ContentSafetyFilter.isBlockedRecord("rycj", "电影解说", "欢迎来龙餐馆[电影解说]"));
+
+        // 投毒源与博彩引流仍然拦截
         assertTrue(ContentSafetyFilter.isBlockedRecord("myzy", "剧情片", "欢迎来龙餐馆"));
+        assertTrue(ContentSafetyFilter.isBlockedRecord("ffzy", "福利彩票", "某片"));
+        assertTrue(ContentSafetyFilter.isBlockedRecord("ffzy", "剧情片", "澳门XX官方网投"));
 
         assertFalse(ContentSafetyFilter.isBlockedRecord("dyttzy", "战争片", "欢迎来龙餐馆"));
         assertFalse(ContentSafetyFilter.isBlockedRecord("ffzy", "剧情片", "欢迎来龙餐馆"));

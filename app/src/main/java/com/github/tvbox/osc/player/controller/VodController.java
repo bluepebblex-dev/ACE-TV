@@ -49,6 +49,7 @@ import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
 import com.github.tvbox.osc.ui.dialog.SelectDialog;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HawkConfig;
+import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.util.PlaybackCompatProfile;
 import com.github.tvbox.osc.util.PlayerHelper;
 import com.github.tvbox.osc.util.ScreenUtils;
@@ -74,6 +75,12 @@ import xyz.doikki.videoplayer.player.VideoView;
 import xyz.doikki.videoplayer.util.PlayerUtils;
 
 public class VodController extends BaseController {
+    /** ⓘ 影片信息按钮：控制器只负责点击转发与高亮，显隐逻辑由播放页处理。 */
+    private View mStatsBtn;
+    private Runnable mStatsToggleListener;
+    private Runnable mStatsLongClickListener; // ⓘ 长按：打开播放器设置（浮层开关/预取并发）
+    private Runnable mEpisodeListener; // 选集：弹出当前线路剧集列表
+
     public VodController(@NonNull @NotNull Context context) {
         super(context);
         mHandlerCallback = new HandlerCallback() {
@@ -447,6 +454,36 @@ public class VodController extends BaseController {
         mTopRoot2 = findViewById(R.id.tv_top_r_container);
         seekTime = findViewById(R.id.tv_seek_time); //右上角进度时间显示
         mScreendisplay = findViewById(R.id.screen_display); //增加屏显开关
+
+        // 选集按钮：点击转发给播放页弹出剧集列表
+        View episodeBtn = findViewById(R.id.play_episode);
+        if (episodeBtn != null) {
+            episodeBtn.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (mEpisodeListener != null) mEpisodeListener.run();
+                }
+            });
+        }
+
+        // ⓘ 影片信息开关：点击转发给播放页，不在控制器里直接改 Hawk
+        mStatsBtn = findViewById(R.id.play_stats);
+        LOG.i("Vod stats button found: " + (mStatsBtn != null));
+        if (mStatsBtn != null) {
+            mStatsBtn.setOnClickListener(new OnClickListener() {
+                @Override public void onClick(View v) {
+                    LOG.i("Vod stats button CLICKED");
+                    if (mStatsToggleListener != null) mStatsToggleListener.run();
+                }
+            });
+            // ⓘ 长按打开播放器设置（统计浮层/预取并发）。返回 true 吃掉长按，避免触发短按。
+            mStatsBtn.setOnLongClickListener(new OnLongClickListener() {
+                @Override public boolean onLongClick(View v) {
+                    LOG.i("Vod stats button LONG CLICKED");
+                    if (mStatsLongClickListener != null) mStatsLongClickListener.run();
+                    return true;
+                }
+            });
+        }
 
         mLockView.setOnClickListener(new OnClickListener() {
             @Override
@@ -1157,6 +1194,24 @@ public class VodController extends BaseController {
 
     public void setListener(VodControlListener listener) {
         this.listener = listener;
+    }
+
+    /** 播放页注入 ⓘ 点击回调。 */
+    public void setStatsToggleListener(Runnable r) {
+        mStatsToggleListener = r;
+    }
+
+    public void setStatsLongClickListener(Runnable r) {
+        mStatsLongClickListener = r;
+    }
+
+    public void setEpisodeListener(Runnable r) {
+        mEpisodeListener = r;
+    }
+
+    /** 同步 ⓘ 按钮的高亮状态（开=实色，关=半透明）。 */
+    public void setStatsButtonState(boolean on) {
+        if (mStatsBtn != null) mStatsBtn.setAlpha(on ? 1f : 0.55f);
     }
 
     private VodControlListener listener;

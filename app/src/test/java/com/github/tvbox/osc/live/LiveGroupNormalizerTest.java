@@ -30,6 +30,12 @@ public class LiveGroupNormalizerTest {
         return e;
     }
 
+    private static LiveSourceParser.Entry entry(String group, String name, String url, String logo) {
+        LiveSourceParser.Entry e = entry(group, name, url);
+        e.logo = logo;
+        return e;
+    }
+
     private static LiveChannelGroup group(List<LiveChannelGroup> groups, String name) {
         for (LiveChannelGroup g : groups) if (g.getGroupName().equals(name)) return g;
         return null;
@@ -54,8 +60,8 @@ public class LiveGroupNormalizerTest {
         assertEquals("纪录科教", LiveGroupNormalizer.standardGroupOf("教育"));
         assertEquals("影视剧场", LiveGroupNormalizer.standardGroupOf("影视"));
         assertEquals("少儿动漫", LiveGroupNormalizer.standardGroupOf("🧒少儿动漫"));
-        // 原先被隐藏的分组改为显示
-        assertEquals("4K超清", LiveGroupNormalizer.standardGroupOf("4K频道"));
+        // 4K 频道单独成组
+        assertEquals("4k", LiveGroupNormalizer.standardGroupOf("4K频道"));
         assertEquals("其他", LiveGroupNormalizer.standardGroupOf("熊猫"));
         assertEquals("其他", LiveGroupNormalizer.standardGroupOf("其它-MCP"));
         assertEquals("地方", LiveGroupNormalizer.standardGroupOf("湖南频道"));
@@ -68,13 +74,34 @@ public class LiveGroupNormalizerTest {
         assertEquals("CCTV-1综合", LiveGroupNormalizer.canonicalChannel("CCTV1综合", null).display);
         assertEquals("CCTV-5+体育赛事", LiveGroupNormalizer.canonicalChannel("CCTV5+体育赛事", null).display);
         assertEquals("CCTV-5+体育赛事", LiveGroupNormalizer.canonicalChannel("CCTV-5＋", null).display);
-        assertEquals("CCTV-4K超高清", LiveGroupNormalizer.canonicalChannel("CCTV4K", null).display);
-        assertEquals("4K超清", LiveGroupNormalizer.canonicalChannel("CCTV-1 4K", null).forcedGroup);
+        assertEquals("CCTV4K", LiveGroupNormalizer.canonicalChannel("CCTV4K", null).display);
+        assertEquals("4k", LiveGroupNormalizer.canonicalChannel("CCTV-1 4K", null).forcedGroup);
         assertEquals("cctv1", LiveGroupNormalizer.canonicalChannel("CCTV 1 HD", null).key);
         assertEquals("湖南卫视", LiveGroupNormalizer.canonicalChannel("湖南卫视HD", null).display);
         assertEquals("卫视", LiveGroupNormalizer.canonicalChannel("湖南卫视", null).forcedGroup);
         assertNull(LiveGroupNormalizer.canonicalChannel("凤凰卫视中文台", null).forcedGroup);
         assertEquals("CGTN CN", LiveGroupNormalizer.canonicalChannel("CGTN CN", null).display);
+    }
+
+    @Test
+    public void uhdChannelsGoToSeparate4kGroupAndDoNotMergeWithHd() {
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(Arrays.asList(
+                entry("央视", "北京卫视4K", "http://a/bj4k"),
+                entry("央视", "北京卫视HD", "http://a/bjhd"),
+                entry("央视", "北京卫视", "http://a/bj"),
+                entry("央视", "CCTV-4K", "http://a/c4k"),
+                entry("央视", "CCTV16", "http://a/c16")), "线路%d", null);
+        LiveChannelGroup fourK = group(groups, "4k");
+        assertNotNull(fourK);
+        // 4K 自成一频道，不与 HD / 标清版合并线路
+        // 2 个 4K 频道（北京卫视4K、CCTV-4K），CCTV16 无 4K 标识仍在央视组
+        assertEquals(2, fourK.getLiveChannels().size());
+        assertNotNull(channel(fourK, "北京卫视4K"));
+        assertEquals(Arrays.asList("http://a/bj4k"), channel(fourK, "北京卫视4K").getChannelUrls());
+        assertNotNull(channel(fourK, "CCTV-4K"));
+        LiveChannelGroup satellite = group(groups, "卫视");
+        assertNotNull(channel(satellite, "北京卫视"));
+        assertEquals(Arrays.asList("http://a/bjhd", "http://a/bj"), channel(satellite, "北京卫视").getChannelUrls());
     }
 
     @Test
@@ -107,11 +134,11 @@ public class LiveGroupNormalizerTest {
                 entry("央视", "CCTV-5", "http://a/5"),
                 entry("央视", "怀旧剧场", "http://a/hj"),
                 entry("📺央视频道", "CCTV-1", "http://a/1")), "线路%d", null);
-        assertEquals(Arrays.asList("央视", "卫视", "国际"), new ArrayList<>(LiveGroupNormalizer.summary(groups).keySet()));
+        assertEquals(Arrays.asList("央视", "卫视", "影视剧场", "国际"), new ArrayList<>(LiveGroupNormalizer.summary(groups).keySet()));
         LiveChannelGroup cctv = groups.get(0);
         List<String> names = new ArrayList<>();
         for (LiveChannelItem item : cctv.getLiveChannels()) names.add(item.getChannelName());
-        assertEquals(Arrays.asList("CCTV-1综合", "CCTV-5体育", "CCTV-5+体育赛事", "CCTV-13新闻", "怀旧剧场"), names);
+        assertEquals(Arrays.asList("CCTV-1综合", "CCTV-5体育", "CCTV-5+体育赛事", "CCTV-13新闻"), names);
         LiveChannelGroup satellite = groups.get(1);
         assertEquals("湖南卫视", satellite.getLiveChannels().get(0).getChannelName());
         LiveChannelItem hunan = satellite.getLiveChannels().get(0);
@@ -137,6 +164,43 @@ public class LiveGroupNormalizerTest {
             }
         }
         assertEquals(5, expected);
+    }
+
+    /** 频道号按手写清单（源顺序）而不是分组顺序：地方组的新闻综合是 1，央视 CCTV-1 靠后 */
+    @Test
+    public void channelNumberFollowsSourceOrderNotGroupOrder() {
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(Arrays.asList(
+                entry("未分组", "新闻综合", "http://a/sh1"),
+                entry("未分组", "东方卫视", "http://a/df"),
+                entry("未分组", "都市频道", "http://a/sh2"),
+                entry("未分组", "东方卫视4K", "http://a/df4k")), "线路%d", null);
+        LiveChannelItem sh = findByName(groups, "新闻综合");
+        LiveChannelItem df = findByName(groups, "东方卫视");
+        LiveChannelItem ds = findByName(groups, "都市频道");
+        LiveChannelItem df4k = findByName(groups, "东方卫视4K");
+        assertEquals(1, sh.getChannelNum());
+        assertEquals(2, df.getChannelNum());
+        assertEquals(3, ds.getChannelNum());
+        assertEquals(2, df4k.getChannelNum());   // 4K 版归同台号，不单独占号
+    }
+
+    /** 台标优先取无画质后缀的地址（HD 版 404） */
+    @Test
+    public void logoPrefersNonQualityVariant() {
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(Arrays.asList(
+                entry("未分组", "新闻综合HD", "http://a/hd", "https://logo.catvod.com/新闻综合HD.png"),
+                entry("未分组", "新闻综合", "http://a/sd", "https://logo.catvod.com/新闻综合.png")), "线路%d", null);
+        LiveChannelItem sh = findByName(groups, "新闻综合");
+        assertEquals("https://logo.catvod.com/新闻综合.png", sh.getLogo());
+    }
+
+    private static LiveChannelItem findByName(List<LiveChannelGroup> groups, String name) {
+        for (LiveChannelGroup g : groups) {
+            for (LiveChannelItem it : g.getLiveChannels()) {
+                if (name.equals(it.getChannelName())) return it;
+            }
+        }
+        return null;
     }
 
     @Test
@@ -229,6 +293,41 @@ public class LiveGroupNormalizerTest {
         assertNotNull(channel(cctv, "CCTV-4美洲"));
         assertNotNull(channel(cctv, "CCTV-4中文国际"));
         System.out.println("live groups: " + LiveGroupNormalizer.summary(groups) + ", channels=" + total + ", urls=" + outputUrls.size());
+    }
+
+    /** 国际源合并后：国内编号不变、国际频道全在「国际」组 */
+    @Test
+    public void internationalSourceKeepsDomesticNumbers() throws Exception {
+        List<LiveSourceParser.Entry> entries = new ArrayList<>();
+        entries.addAll(LiveSourceParser.parse(readRaw("iptv_cn.m3u")));
+        entries.addAll(LiveSourceParser.parse(readRaw("intl.m3u")));
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(entries, "线路%d", null);
+
+        // 国内手写清单前 6 台编号不变
+        assertEquals(1, channelNum(groups, "新闻综合"));
+        assertEquals(2, channelNum(groups, "东方卫视"));
+        assertEquals(3, channelNum(groups, "都市频道"));
+
+        // 国际频道都归「国际」组，没漏到「其他」
+        LiveChannelGroup intl = group(groups, LiveGroupNormalizer.GROUP_INTERNATIONAL);
+        assertNotNull(intl);
+        assertTrue("国际组至少 15 台", intl.getLiveChannels().size() >= 15);
+        for (String name : new String[]{"CGTN", "NHK World", "CNN", "France24", "DW", "VOA"}) {
+            LiveChannelItem found = null;
+            for (LiveChannelItem it : intl.getLiveChannels()) {
+                if (it.getChannelName().contains(name)) { found = it; break; }
+            }
+            assertNotNull("应在国际组: " + name, found);
+        }
+    }
+
+    private static int channelNum(List<LiveChannelGroup> groups, String name) {
+        for (LiveChannelGroup g : groups) {
+            for (LiveChannelItem it : g.getLiveChannels()) {
+                if (name.equals(it.getChannelName())) return it.getChannelNum();
+            }
+        }
+        return -1;
     }
 
     private static String readRaw(String name) throws Exception {

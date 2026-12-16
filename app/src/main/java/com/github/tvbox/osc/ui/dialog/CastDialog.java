@@ -18,6 +18,7 @@ import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.cast.CastDevice;
 import com.github.tvbox.osc.cast.CastProtocol;
 import com.github.tvbox.osc.cast.CastSender;
+import com.github.tvbox.osc.cast.DlnaControl;
 import com.orhanobut.hawk.Hawk;
 
 import org.json.JSONObject;
@@ -140,7 +141,12 @@ public class CastDialog extends BaseDialog {
     private void startDiscover() {
         devices.clear();
         llDevices.removeAllViews();
-        tvHint.setText("正在查找同一 Wi-Fi 下的电视…");
+        // 把本机地址显示出来：发现不到设备时，用户一眼能看出是不是没连 Wi-Fi / 网段不对
+        final String localIp = com.github.tvbox.osc.server.RemoteServer.getLocalIPAddress(getContext());
+        final boolean ipOk = localIp != null && !localIp.startsWith("0.") && !localIp.startsWith("127.");
+        tvHint.setText(ipOk
+                ? "正在查找同一 Wi-Fi 下的电视…（本机 " + localIp + "）"
+                : "没拿到本机 Wi-Fi 地址（" + localIp + "），请先确认手机已连上 Wi-Fi");
         sender.discover(new CastSender.DiscoverCallback() {
             @Override
             public void onFound(CastDevice device) {
@@ -155,10 +161,11 @@ public class CastDialog extends BaseDialog {
             @Override
             public void onFinished(List<CastDevice> all) {
                 if (devices.isEmpty()) {
-                    // 上次投过的那台优先回填，省得每次手输
+                    // 上次投过的那台优先回填，省得每次手输；
+                    // 但绝不能回填本机 IP——那是「投给自己」事故留下的脏记录
                     String lastIp = Hawk.get(PREF_LAST_DEVICE, "");
-                    if (lastIp != null && lastIp.length() > 0) etIp.setText(lastIp);
-                    tvHint.setText("没找到设备。确认电视和手机连的是同一个 Wi-Fi，或在下方手动输入 IP");
+                    if (lastIp != null && lastIp.length() > 0 && !lastIp.equals(localIp)) etIp.setText(lastIp);
+                    tvHint.setText("没找到设备（本机 " + localIp + "）。确认电视和手机连的是同一个 Wi-Fi，或在下方手动输入 IP");
                 }
             }
         });
@@ -167,7 +174,7 @@ public class CastDialog extends BaseDialog {
     private View buildDeviceRow(CastDevice device) {
         float density = getContext().getResources().getDisplayMetrics().density;
         TextView tv = new TextView(getContext());
-        tv.setText(device.displayName() + "\n" + device.ip);
+        tv.setText(device.displayName() + "\n" + device.badge() + " · " + device.ip);
         tv.setTextColor(getContext().getResources().getColor(R.color.st_text_primary));
         tv.setTextSize(16);
         tv.setGravity(Gravity.CENTER_VERTICAL);
@@ -201,15 +208,36 @@ public class CastDialog extends BaseDialog {
                 source.sourceKey, source.vodId, source.headersJson,
                 (ok, message) -> {
                     if (!ok) {
+                        // 手输 IP 的情况最可能是「电视没装 ACE TV，但支持投屏」，试一次 DLNA
+                        if ("manual".equals(device.via)) {
+                            tryDlna(device.ip);
+                            return;
+                        }
                         tvHint.setText("投屏失败：" + (message == null || message.length() == 0 ? "连不上电视" : message));
                         return;
                     }
                     current = device;
+                    castStartedAt = System.currentTimeMillis();
                     Hawk.put(PREF_LAST_DEVICE, device.ip);
                     Hawk.put(PREF_LAST_PORT, device.port);
                     if (listener != null) listener.onCastStarted(device);
                     showRemote();
                 });
+    }
+
+    /** 手输 IP 的兜底：按电视自带接收端再试一次 */
+    private void tryDlna(String ip) {
+        tvHint.setText("不是 ACE TV，正在试电视自带投屏…");
+        new Thread(() -> {
+            CastDevice dlna = DlnaControl.probe(ip);
+            poller.post(() -> {
+                if (dlna == null) {
+                    tvHint.setText("投屏失败：这台设备既不是 ACE TV，也没开投屏接收");
+                } else {
+                    doCast(dlna);
+                }
+            });
+        }, "DlnaProbe").start();
     }
 
     private void showRemote() {
@@ -218,12 +246,17 @@ public class CastDialog extends BaseDialog {
         llRemote.setVisibility(View.VISIBLE);
         tvRemoteDevice.setText("正在投屏到 " + current.displayName());
         tvRemoteTitle.setText(source.title + (source.episode == null || source.episode.isEmpty() ? "" : " · " + source.episode));
+        // DLNA 没有「切集」这个概念，整段换片得重新推一次，所以这个按钮对电视自带接收端无意义
+        btnRemoteNext.setEnabled(!current.isDlna());
+        btnRemoteNext.setAlpha(current.isDlna() ? 0.4f : 1f);
         startPoll();
     }
 
     // ------------------------------------------------------------ 遥控
 
     private long castDuration = 0;
+    /** 投屏成功时刻：DLNA 电视起播慢，前几秒的 STOPPED 状态不能当成「电视已结束」 */
+    private long castStartedAt = 0;
 
     private void startPoll() {
         pollRunning = true;
@@ -251,6 +284,11 @@ public class CastDialog extends BaseDialog {
             return;
         }
         if (!state.optBoolean("casting", true)) {
+            if (current != null && current.isDlna()
+                    && System.currentTimeMillis() - castStartedAt < 8000) {
+                // 电视还在「投屏启动中」，状态是 STOPPED，别急着退回设备列表
+                return;
+            }
             // 电视端已经退出播放
             stopPoll();
             llRemote.setVisibility(View.GONE);

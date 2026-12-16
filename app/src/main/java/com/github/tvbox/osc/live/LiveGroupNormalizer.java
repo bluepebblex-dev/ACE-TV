@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +23,7 @@ import java.util.regex.Pattern;
  *   <li>频道名规范化（CCTV-1综合、CCTV-5+体育赛事……），CCTV-4 欧洲 / 美洲 作为独立频道，不再并进 CCTV-4；</li>
  *   <li>同一分组内的同一频道合并为多线路，保留原有线路名；</li>
  *   <li>央视按台号排序，卫视按固定优先级排序，其余保持来源顺序；</li>
- *   <li>分组定型后统一做全局连续编号。</li>
+ *   <li>分组定型后按手写清单顺序（源顺序、4K 不重复占号）统一编号，与桌面端一致。</li>
  * </ul>
  *
  * <p>只合并、整理，不丢弃任何一条有效地址。
@@ -39,12 +40,14 @@ public final class LiveGroupNormalizer {
     public static final String GROUP_MOVIE = "影视剧场";
     public static final String GROUP_KIDS = "少儿动漫";
     public static final String GROUP_INTERNATIONAL = "国际";
+    /** 名字带 4K / UHD 的频道单独成组（用户要求，与 HD/标清版不再合并线路） */
+    public static final String GROUP_4K = "4k";
     public static final String GROUP_UHD = "4K超清";
     public static final String GROUP_OTHER = "其他";
 
     public static final List<String> STANDARD_GROUPS = Collections.unmodifiableList(Arrays.asList(
             GROUP_CCTV, GROUP_SATELLITE, GROUP_LOCAL, GROUP_HMT, GROUP_SPORTS, GROUP_NEWS,
-            GROUP_DOCUMENTARY, GROUP_MOVIE, GROUP_KIDS, GROUP_INTERNATIONAL, GROUP_UHD, GROUP_OTHER));
+            GROUP_DOCUMENTARY, GROUP_MOVIE, GROUP_KIDS, GROUP_INTERNATIONAL, GROUP_4K, GROUP_UHD, GROUP_OTHER));
 
     /** 线路排序依据：本机播放成功记忆 > 测速结果 > 原顺序 */
     public interface LineRanker {
@@ -71,7 +74,17 @@ public final class LiveGroupNormalizer {
             "[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{1F1E6}-\\x{1F1FF}\\x{FE00}-\\x{FE0F}\\x{200D}\\x{20E3}\\x{E0020}-\\x{E007F}]");
     private static final Pattern MCP_PATTERN = Pattern.compile("(?i)[\\s\\u3000_\\-]*mcp");
     private static final Pattern CCTV_PATTERN = Pattern.compile("^(?:CCTV|央视)[\\s\\-_·]*(\\d{1,2})(?:[\\s\\-_·]*(\\+|PLUS))?(.*)$");
-    private static final Pattern KEY_SUFFIX_PATTERN = Pattern.compile("(hd|fhd|高清|标清|頻道|频道)$");
+    private static final Pattern KEY_SUFFIX_PATTERN = Pattern.compile("(hd|fhd|4k|uhd|高清|标清|頻道|频道)$");
+    /** 频道名尾部画质后缀：4K / UHD 版本与 HD / 标清版本合并为同一频道的不同线路 */
+    private static final Pattern QUALITY_SUFFIX_PATTERN = Pattern.compile("(?i)[\\s\\-_·]*(8K|4K|UHD|FHD|HD|高清|标清)$");
+    /** 名字里出现 4K / 8K / UHD / 超高清 的频道，单独归入「4k」分组，不并入同台 HD/标清版 */
+    private static final Pattern UHD_NAME_PATTERN = Pattern.compile("(?i)(4K|8K|UHD|超高清)");
+    /** 上海有线本地频道：IPTV 源里 group-title 全是「未分组」，按频道名补进「地方」 */
+    private static final String[] SHANGHAI_LOCAL_KEYWORDS = {
+            "新闻综合", "都市频道", "东方影视", "第一财经", "东方财经", "财富天下", "五星体育",
+            "哈哈炫动", "东方购物", "上海教育", "金色学堂", "生活时尚", "快乐垂钓",
+            "好享购物", "央广购物", "家庭理财", "直播室", "高清导视频道"
+    };
     private static final Pattern PROVINCE_PATTERN = Pattern.compile(
             "(北京|上海|天津|重庆|河北|山西|辽宁|吉林|黑龙江|江苏|浙江|安徽|福建|江西|山东|河南|湖北|湖南|广东|海南|四川|贵州|云南|陕西|甘肃|青海|内蒙古|广西|西藏|宁夏|新疆|地方|本地|省|市|县)");
 
@@ -97,8 +110,10 @@ public final class LiveGroupNormalizer {
     public static List<LiveChannelGroup> build(List<LiveSourceParser.Entry> entries, String defaultLineName) {
         LinkedHashMap<String, GroupBuilder> groupMap = new LinkedHashMap<>();
         if (entries != null) {
+            int entryOrder = 0;
             for (LiveSourceParser.Entry entry : entries) {
                 if (entry == null || isBlank(entry.url)) continue;
+                int sourceOrder = entryOrder++;
                 ChannelName channelName = canonicalChannel(entry.name, entry.tvgName);
                 if (isBlank(channelName.display)) continue;
                 String groupName;
@@ -118,7 +133,7 @@ public final class LiveGroupNormalizer {
                     group = new GroupBuilder(groupName, password);
                     groupMap.put(groupKey, group);
                 }
-                group.add(channelName, entry);
+                group.add(channelName, entry, sourceOrder);
             }
         }
         List<GroupBuilder> ordered = new ArrayList<>(groupMap.values());
@@ -181,16 +196,55 @@ public final class LiveGroupNormalizer {
         }
     }
 
-    /** 分组下标、组内下标、全局连续频道号（从 1 开始） */
+    /**
+     * 分组下标、组内下标、频道号。
+     * 频道号改为「用户手写清单的全局顺序」（与桌面端 LiveSource.channelNumber 一致）：
+     * 按 sourceOrder 排序，4K 版（key 以 4k_ 开头）不单独占号，同 key 只算一次。
+     * 这样第 1 台=新闻综合、第 2 台=东方卫视、第 3 台=都市频道，数字选台 / 绿序号 / 列表号统一。
+     * 之前按分组累加编号，新闻综合在地方组会是 50 多，与桌面端对不上。
+     */
     public static void reindex(List<LiveChannelGroup> groups) {
-        int channelNum = 1;
-        for (int g = 0; g < groups.size(); g++) {
+        // 1) 按源顺序收集不重复的基础频道 key（跳过 4K 版），建立 key → 清单号
+        List<LiveChannelItem> flat = new ArrayList<>();
+        if (groups != null) {
+            for (LiveChannelGroup g : groups) {
+                if (g == null || g.getLiveChannels() == null) continue;
+                flat.addAll(g.getLiveChannels());
+            }
+        }
+        Collections.sort(flat, new Comparator<LiveChannelItem>() {
+            @Override public int compare(LiveChannelItem a, LiveChannelItem b) {
+                return Integer.compare(a.getSourceOrder(), b.getSourceOrder());
+            }
+        });
+        Map<String, Integer> numberByKey = new HashMap<>();
+        int n = 1;
+        for (LiveChannelItem item : flat) {
+            String key = item.getChannelKey();
+            if (key == null || key.startsWith("4k_")) continue;   // 4K 版不占号
+            if (!numberByKey.containsKey(key)) numberByKey.put(key, n++);
+        }
+
+        // 2) 给每个 item 赋号：4K 版归到同台基础台号，兜底用完整源顺序位置
+        for (int g = 0; groups != null && g < groups.size(); g++) {
             LiveChannelGroup group = groups.get(g);
+            if (group == null) continue;
             group.setGroupIndex(g);
-            for (int i = 0; i < group.getLiveChannels().size(); i++) {
-                LiveChannelItem item = group.getLiveChannels().get(i);
+            List<LiveChannelItem> items = group.getLiveChannels();
+            if (items == null) continue;
+            for (int i = 0; i < items.size(); i++) {
+                LiveChannelItem item = items.get(i);
                 item.setChannelIndex(i);
-                item.setChannelNum(channelNum++);
+                String key = item.getChannelKey();
+                Integer num = key == null ? null : numberByKey.get(key);
+                if (num == null && key != null && key.startsWith("4k_")) {
+                    num = numberByKey.get(key.substring(3));       // 东方卫视4K → 东方卫视的号
+                }
+                if (num == null) {
+                    int pos = flat.indexOf(item);                  // 兜底：完整序列里位置
+                    num = pos < 0 ? 1 : pos + 1;
+                }
+                item.setChannelNum(num);
             }
         }
     }
@@ -217,7 +271,7 @@ public final class LiveGroupNormalizer {
         String name = cleanGroupName(raw);
         if (STANDARD_GROUPS.contains(name)) return name;
         String upper = name.toUpperCase(Locale.ROOT);
-        if (upper.contains("4K") || upper.contains("8K") || name.contains("超高清") || name.contains("超清")) return GROUP_UHD;
+        if (upper.contains("4K") || upper.contains("8K") || name.contains("超高清") || name.contains("超清")) return GROUP_4K;
         if (name.contains("央视") || upper.contains("CCTV") || name.contains("中央")) return GROUP_CCTV;
         if (name.contains("卫视")) return GROUP_SATELLITE;
         if (name.contains("港澳") || name.contains("港台") || name.contains("香港") || name.contains("澳门")
@@ -241,8 +295,9 @@ public final class LiveGroupNormalizer {
 
     /** 频道名决定的分组（CCTV、卫视）只在原分组不是港澳台 / 国际时覆盖 */
     private static boolean canForceGroup(String groupName, String forcedGroup) {
-        if (GROUP_UHD.equals(forcedGroup)) return true;
-        return !GROUP_HMT.equals(groupName) && !GROUP_INTERNATIONAL.equals(groupName) && !GROUP_UHD.equals(groupName);
+        if (GROUP_4K.equals(forcedGroup) || GROUP_UHD.equals(forcedGroup)) return true;
+        return !GROUP_HMT.equals(groupName) && !GROUP_INTERNATIONAL.equals(groupName)
+                && !GROUP_4K.equals(groupName) && !GROUP_UHD.equals(groupName);
     }
 
     private static int groupOrder(GroupBuilder group) {
@@ -280,6 +335,12 @@ public final class LiveGroupNormalizer {
         if (name.isEmpty() && tvgName != null) name = tvgName.trim();
         if (name.isEmpty()) return new ChannelName("", "", null, Integer.MAX_VALUE);
 
+        // 名字里带 4K / UHD 的频道单独成组，key 加前缀避免与同台 HD/标清版合并成多线路
+        // （用户要求：4K 线路单独领出来建「4k」分组；这些台单连接 27Mbps 限速必卡，便于集中管理）
+        if (UHD_NAME_PATTERN.matcher(name).find()) {
+            return new ChannelName(name, "4k_" + genericKey(name), GROUP_4K, Integer.MAX_VALUE);
+        }
+
         String compact = name.replaceAll("[\\s\\-_·.]+", "").toUpperCase(Locale.ROOT);
         // 在保留分隔符的名字上匹配台号，避免「CCTV-1 4K」压缩成「CCTV14K」后被识别成 14 套
         Matcher m = CCTV_PATTERN.matcher(name.toUpperCase(Locale.ROOT));
@@ -309,14 +370,42 @@ public final class LiveGroupNormalizer {
                 return new ChannelName("CCTV-" + num + CCTV_SUFFIX[num], "cctv" + num, GROUP_CCTV, num * 10);
             }
         }
-        String key = genericKey(name);
-        if (name.endsWith("卫视") || compact.matches(".+卫视(HD|高清)?$")) {
-            String display = name.replaceAll("(?i)\\s*(HD|高清)$", "");
-            if (!NON_MAINLAND_SATELLITE.matcher(display).find()) {
-                return new ChannelName(display, genericKey(display), GROUP_SATELLITE, Integer.MAX_VALUE);
+        // 去掉尾部画质后缀再算频道键：北京卫视4K / 北京卫视HD / 北京卫视合成一个频道，左右键切线路
+        Matcher quality = QUALITY_SUFFIX_PATTERN.matcher(name);
+        String base = quality.find() ? name.substring(0, quality.start()).trim() : name;
+        if (base.isEmpty()) base = name;
+        String key = genericKey(base);
+        if (name.endsWith("卫视") || base.endsWith("卫视")) {
+            if (!NON_MAINLAND_SATELLITE.matcher(base).find()) {
+                return new ChannelName(base, genericKey(base), GROUP_SATELLITE, Integer.MAX_VALUE);
             }
         }
-        return new ChannelName(name, key, null, Integer.MAX_VALUE);
+        String forced = null;
+        for (String kw : SHANGHAI_LOCAL_KEYWORDS) {
+            if (base.contains(kw)) { forced = GROUP_LOCAL; break; }
+        }
+        if (forced == null) {
+            String upperBase = base.toUpperCase(Locale.ROOT);
+            if (base.contains("体育") || base.contains("足球") || base.contains("网球") || base.contains("台球")
+                    || base.contains("高尔夫") || upperBase.contains("SPORT")) forced = GROUP_SPORTS;
+            else if (base.contains("少儿") || base.contains("卡通") || base.contains("动漫") || base.contains("幼教")) forced = GROUP_KIDS;
+            else if (base.contains("剧场") || base.contains("电影") || base.contains("影视") || base.contains("影院")) forced = GROUP_MOVIE;
+            else if (base.contains("财经") || base.contains("理财") || upperBase.contains("FINANCE")) forced = GROUP_NEWS;
+            else if (base.contains("纪录") || base.contains("地理") || base.contains("科技") || base.contains("兵器")) forced = GROUP_DOCUMENTARY;
+            else if (upperBase.startsWith("CGTN") || base.contains("国际")) forced = GROUP_INTERNATIONAL;   // 与桌面版一致
+        }
+        return new ChannelName(base, key, forced, Integer.MAX_VALUE);
+    }
+
+    /** logo 文件名是否带画质后缀（HD/4K/UHD/高清…）——带后缀的地址多半 404 */
+    static boolean logoHasQualitySuffix(String logo) {
+        if (logo == null) return false;
+        String name = logo;
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) name = name.substring(slash + 1);
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        return QUALITY_SUFFIX_PATTERN.matcher(name).find();
     }
 
     /** 合并用的频道键：忽略大小写、空白、连字符以及「高清 / HD / 频道」等后缀 */
@@ -338,10 +427,10 @@ public final class LiveGroupNormalizer {
             this.password = password;
         }
 
-        void add(ChannelName channelName, LiveSourceParser.Entry entry) {
+        void add(ChannelName channelName, LiveSourceParser.Entry entry, int sourceOrder) {
             ChannelBuilder channel = channels.get(channelName.key);
             if (channel == null) {
-                channel = new ChannelBuilder(channelName, channels.size());
+                channel = new ChannelBuilder(channelName, channels.size(), sourceOrder);
                 channels.put(channelName.key, channel);
             }
             channel.add(entry);
@@ -349,7 +438,7 @@ public final class LiveGroupNormalizer {
 
         LiveChannelGroup toGroup(String defaultLineName) {
             List<ChannelBuilder> list = new ArrayList<>(channels.values());
-            if (GROUP_CCTV.equals(name) || GROUP_UHD.equals(name)) {
+            if (GROUP_CCTV.equals(name) || GROUP_4K.equals(name) || GROUP_UHD.equals(name)) {
                 Collections.sort(list, new Comparator<ChannelBuilder>() {
                     @Override
                     public int compare(ChannelBuilder a, ChannelBuilder b) {
@@ -387,6 +476,8 @@ public final class LiveGroupNormalizer {
     private static final class ChannelBuilder {
         final ChannelName name;
         final int order;
+        /** 首次出现在 m3u 中的位置，用于「进入电视页播第 1 台」 */
+        final int sourceOrder;
         final ArrayList<String> aliases = new ArrayList<>();
         final ArrayList<String> urls = new ArrayList<>();
         final ArrayList<String> lineNames = new ArrayList<>();
@@ -397,9 +488,10 @@ public final class LiveGroupNormalizer {
         String catchup;
         String catchupSource;
 
-        ChannelBuilder(ChannelName name, int order) {
+        ChannelBuilder(ChannelName name, int order, int sourceOrder) {
             this.name = name;
             this.order = order;
+            this.sourceOrder = sourceOrder;
         }
 
         void add(LiveSourceParser.Entry entry) {
@@ -407,7 +499,13 @@ public final class LiveGroupNormalizer {
             if (!alias.isEmpty() && !alias.equals(name.display) && !aliases.contains(alias)) aliases.add(alias);
             if (tvgName == null) tvgName = entry.tvgName;
             if (tvgId == null) tvgId = entry.tvgId;
-            if (logo == null) logo = entry.logo;
+            // 台标优先取不带画质后缀的地址：logo.catvod.com 上 新闻综合HD.png 是 404，
+            // 新闻综合.png 才是真图（与桌面端一致）。HD 条目先出现时会把 404 地址占住。
+            if (entry.logo != null && !entry.logo.isEmpty()) {
+                boolean entryHasQuality = logoHasQualitySuffix(entry.logo);
+                boolean currentHasQuality = logo != null && logoHasQualitySuffix(logo);
+                if (logo == null || (currentHasQuality && !entryHasQuality)) logo = entry.logo;
+            }
             if (catchup == null) catchup = entry.catchup;
             if (catchupSource == null) catchupSource = entry.catchupSource;
             if (urls.contains(entry.url)) return;
@@ -420,6 +518,7 @@ public final class LiveGroupNormalizer {
             LiveChannelItem item = new LiveChannelItem();
             item.setChannelName(name.display);
             item.setChannelKey(name.key);
+            item.setSourceOrder(sourceOrder);
             item.setAliases(new ArrayList<>(aliases));
             item.setTvgName(tvgName);
             item.setTvgId(tvgId);

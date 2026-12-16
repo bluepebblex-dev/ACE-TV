@@ -2,9 +2,11 @@ package com.github.tvbox.osc.player.controller;
 
 import android.content.Context;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.ProgressBar;
 
 import com.github.tvbox.osc.R;
+import com.github.tvbox.osc.util.LOG;
 
 import org.jetbrains.annotations.NotNull;
 
@@ -14,6 +16,9 @@ import org.jetbrains.annotations.NotNull;
 
 public class LiveController extends BaseController {
     protected ProgressBar mLoading;
+    /** ⓘ 影片信息按钮：点击转发给直播页。 */
+    private View mStatsBtn;
+    private Runnable mStatsToggleListener;
     private int minFlingDistance = 100;             //最小识别距离
     private int minFlingVelocity = 10;              //最小识别速度
 
@@ -30,6 +35,16 @@ public class LiveController extends BaseController {
     protected void initView() {
         super.initView();
         mLoading = findViewById(R.id.loading);
+        mStatsBtn = findViewById(R.id.play_stats);
+        LOG.i("Live stats button found: " + (mStatsBtn != null));
+        if (mStatsBtn != null) {
+            mStatsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    LOG.i("Live stats button CLICKED");
+                    if (mStatsToggleListener != null) mStatsToggleListener.run();
+                }
+            });
+        }
     }
 
     public interface LiveControlListener {
@@ -46,6 +61,16 @@ public class LiveController extends BaseController {
 
     public void setListener(LiveController.LiveControlListener listener) {
         this.listener = listener;
+    }
+
+    /** 直播页注入 ⓘ 点击回调。 */
+    public void setStatsToggleListener(Runnable r) {
+        mStatsToggleListener = r;
+    }
+
+    /** 同步 ⓘ 按钮高亮状态。 */
+    public void setStatsButtonState(boolean on) {
+        if (mStatsBtn != null) mStatsBtn.setAlpha(on ? 1f : 0.55f);
     }
 
     @Override

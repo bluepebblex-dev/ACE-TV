@@ -219,6 +219,41 @@ public class HawkUtils {
         return array[getVodPlayerPreferred()];
     }
 
+    // ---- 播放统计浮层开关（Stats for nerds）----
+    public static boolean getStatsOverlay() {
+        return Hawk.get(HawkConfig.PLAY_STATS_OVERLAY, false);
+    }
+
+    public static void nextStatsOverlay() {
+        Hawk.put(HawkConfig.PLAY_STATS_OVERLAY, !getStatsOverlay());
+    }
+
+    public static String getStatsOverlayDesc() {
+        App app = App.getInstance();
+        String[] array = app.getResources().getStringArray(R.array.media_content_General_StatsOverlay);
+        return array[getStatsOverlay() ? 1 : 0];
+    }
+
+    // ---- HLS 预取并发上限（自适应读因子激进档，实际值 1-6，与 HlsSegmentPrefetcher 一致）----
+    public static int getHlsPrefetchParallel() {
+        int v = Hawk.get(HawkConfig.HLS_PREFETCH_PARALLEL, 6);
+        return Math.max(1, Math.min(10, v));
+    }
+
+    public static void nextHlsPrefetchParallel() {
+        App app = App.getInstance();
+        String[] array = app.getResources().getStringArray(R.array.media_content_General_HlsPrefetchParallel);
+        int v = getHlsPrefetchParallel();
+        v = v % array.length + 1; // 6→1, 1→2, ... 5→6
+        Hawk.put(HawkConfig.HLS_PREFETCH_PARALLEL, v);
+    }
+
+    public static String getHlsPrefetchParallelDesc() {
+        App app = App.getInstance();
+        String[] array = app.getResources().getStringArray(R.array.media_content_General_HlsPrefetchParallel);
+        return array[getHlsPrefetchParallel() - 1];
+    }
+
     public static String getLastLiveChannelGroup() {
         return Hawk.get(HawkConfig.LIVE_CHANNEL_GROUP, "");
     }

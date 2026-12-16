@@ -125,7 +125,10 @@ public final class ExoMediaSourceHelper {
             case C.TYPE_DASH:
                 return new DashMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(contentUri));
             case C.TYPE_HLS:
-                return new HlsMediaSource.Factory(httpFactory)
+                // 挂 6 并发分片预取包装层（分片缓存命中零网络；预取由 HlsSegmentPrefetcher.trigger 独立发起）
+                com.github.tvbox.osc.util.stream.PrefetchHlsDataSource.Factory prefetchFactory =
+                        new com.github.tvbox.osc.util.stream.PrefetchHlsDataSource.Factory(httpFactory, uri);
+                return new HlsMediaSource.Factory(prefetchFactory)
                         .setAllowChunklessPreparation(true)
                         .setExtractorFactory(new MyHlsExtractorFactory())
                         .createMediaSource(MediaItem.fromUri(contentUri));

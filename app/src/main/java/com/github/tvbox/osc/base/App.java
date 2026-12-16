@@ -92,6 +92,9 @@ public class App extends MultiDexApplication {
         OkGoHelper.init();
         HlsAdRules.init(this);
         WarmMediaCache.configureMemoryBudget(this);
+        // 6 并发 HLS 分片预取：按运行时内存定缓存上限 + 低内存 trim 时清空，避免老电视 OOM
+        com.github.tvbox.osc.util.stream.HlsSegmentPrefetcher.get().configureMemoryBudget(this);
+        com.github.tvbox.osc.util.stream.HlsSegmentPrefetcher.get().registerTrimMemory(this);
         MonetizationManager.get().init(this);
         ApiConfig.get().refreshRemoteLiveCache();
         // 闭关检查模式

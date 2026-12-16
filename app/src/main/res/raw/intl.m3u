@@ -1,0 +1,59 @@
+#EXTM3U x-tvg-url="https://iptv-org.github.io/epg/guides/all/all.xml.gz"
+#EXTINF:-1 tvg-id="CGTN.cn" tvg-name="CGTN" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/CGTN.svg/960px-CGTN.svg.png" group-title="国际",CGTN
+https://amg00405-rakutentv-cgtn-rakuten-i9tar.amagi.tv/master.m3u8
+#EXTINF:-1 tvg-id="CGTN.cn" tvg-name="CGTN" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/8/81/CGTN.svg/960px-CGTN.svg.png" group-title="国际",CGTN
+http://english-livetx.cgtn.com/hls/yypdyyctzb_hd.m3u8
+#EXTINF:-1 tvg-id="CGTNDocumentary.cn" tvg-name="CGTN纪录片" tvg-logo="https://i.imgur.com/JHv0WxM.png" group-title="国际",CGTN纪录片
+https://amg00405-rakutentv-cgtndocumentary-rakuten-0ql8j.amagi.tv/master.m3u8
+#EXTINF:-1 tvg-id="CGTNFrench.cn" tvg-name="CGTN法语" tvg-logo="https://i.imgur.com/BwhledK.png" group-title="国际",CGTN法语
+https://francais-liveali.cgtn.com/hls/LSvev95OuFZtKLc6CeKEFYXj220802LSTeV6PO0Ut9r71Uq3k5goCA220802cd/playlist.m3u8
+#EXTINF:-1 tvg-id="CGTNSpanish.cn" tvg-name="CGTN西语" tvg-logo="https://i.imgur.com/Poz3xfi.png" group-title="国际",CGTN西语
+https://espanol-liveali.cgtn.com/hls/LSveOGBaBw41Ea7ukkVAUdKQ220802LSTexu6xAuFH8VZNBLE1ZNEa220802cd/playlist.m3u8
+#EXTINF:-1 tvg-id="CGTNArabic.cn" tvg-name="CGTN阿语" tvg-logo="https://i.imgur.com/AkFFrS7.png" group-title="国际",CGTN阿语
+https://arabic-liveali.cgtn.com/hls/LSveq57bErWLinBnxosqjisZ220802LSTefTAS9zc9mpU08y3np9TH220802cd/playlist.m3u8
+#EXTINF:-1 tvg-id="CGTNRussian.cn" tvg-name="CGTN俄语" tvg-logo="https://i.imgur.com/nDWkCmL.png" group-title="国际",CGTN俄语
+https://russian-liveali.cgtn.com/hls/LSvexABhNipibK5KRuUkvHZ7220802LSTeze9o8tdFXMHsb1VosgoT220802cd/playlist.m3u8
+#EXTINF:-1 tvg-id="France24En.fr" tvg-name="France24英语" group-title="国际",France24英语
+https://live.france24.com/hls/live/2037218/F24_EN_HI_HLS/master_2300.m3u8
+#EXTINF:-1 tvg-id="France24Ar.fr" tvg-name="France24阿语" group-title="国际",France24阿语
+https://live.france24.com/hls/live/2037222-b/F24_AR_HI_HLS/master_5000.m3u8
+#EXTINF:-1 tvg-id="France24Es.fr" tvg-name="France24西语" group-title="国际",France24西语
+https://live.france24.com/hls/live/2037220-b/F24_ES_HI_HLS/master_5000.m3u8
+#EXTINF:-1 tvg-id="DWEnglish.de" tvg-name="DW英语" group-title="国际",DW英语
+https://amg01644-amg01644c1-amgplt0343.playout.now3.amagi.tv/ts-eu-w1-n2/playlist/amg01644-amg01644c1-amgplt0343/playlist.m3u8
+#EXTINF:-1 tvg-id="DWArabic.de" tvg-name="DW阿语" group-title="国际",DW阿语
+https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/master.m3u8
+#EXTINF:-1 tvg-id="DWEspanol.de" tvg-name="DW西语" group-title="国际",DW西语
+https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/master.m3u8
+#EXTINF:-1 tvg-id="DWRussian.de" tvg-name="DW俄语" group-title="国际",DW俄语
+https://dwamdstream110.akamaized.net/hls/live/2017971/dwstream110/master.m3u8
+#EXTINF:-1 tvg-id="AlJazeeraEnglish.qa" tvg-name="半岛电视台英语" group-title="国际",半岛电视台英语
+https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8
+#EXTINF:-1 tvg-id="AlArabiyaEnglish.sa" tvg-name="Al Arabiya" tvg-logo="https://shahid.mbc.net/mediaObject/7cfc0baf-1201-477f-b722-d3099fafe17f?height=230&width=512&croppingPoint=&version=1&type=png" group-title="国际",Al Arabiya
+https://live.alarabiya.net/alarabiapublish/english/playlist_dvr.m3u8
+#EXTINF:-1 tvg-id="NHKWorldJapan.jp" tvg-name="NHK World" tvg-logo="https://jiotvimages.cdn.jio.com/dare_images/images/NHK_World_Japan.png" group-title="国际",NHK World
+https://media-tyo.hls.nhkworld.jp/hls/wp/live/master.m3u8
+#EXTINF:-1 tvg-id="CNNInternational.us" tvg-name="CNN国际" tvg-logo="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/CNN-International-Logo.svg/960px-CNN-International-Logo.svg.png" group-title="国际",CNN国际
+https://d3bp6dwmpbdajl.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-ury0meh5m4nzm/index.m3u8
+#EXTINF:-1 tvg-id="CBSNewsNY.us" tvg-name="CBS新闻纽约" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/CBS_News_HD_logo.svg/320px-CBS_News_HD_logo.svg.png" group-title="国际",CBS新闻纽约
+https://cbsn-ny.cbsnstream.cbsnews.com/out/v1/ec3897d58a9b45129a77d67aa247d136/master.m3u8
+#EXTINF:-1 tvg-id="SkyNewsArabia.ae" tvg-name="Sky News阿拉伯" tvg-logo="https://i.imgur.com/SvjU4h6.png" group-title="国际",Sky News阿拉伯
+https://live-stream.skynewsarabia.com/c-horizontal-channel/horizontal-stream/index.m3u8
+#EXTINF:-1 tvg-id="SkyNewsAustralia.au" tvg-name="Sky News澳洲" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Sky_News_Australia_logo.svg/320px-Sky_News_Australia_logo.svg.png" group-title="国际",Sky News澳洲
+https://skynewsau-live.akamaized.net/hls/live/2002689/skynewsau-extra1/master.m3u8
+#EXTINF:-1 tvg-id="VOA.us" tvg-name="VOA TV" group-title="国际",VOA TV
+https://voa-ingest.akamaized.net/hls/live/2033874/tvmc06/playlist.m3u8
+#EXTINF:-1 tvg-id="VOAChina.us" tvg-name="VOA中国" group-title="国际",VOA中国
+https://voa-ingest.akamaized.net/hls/live/2033878/tvmc08/playlist.m3u8
+#EXTINF:-1 tvg-id="TVEInternacionalAmerica.es" tvg-name="TVE国际美洲" tvg-logo="https://i.ibb.co/RpKLCMvp/tve.png" group-title="国际",TVE国际美洲
+https://rtvelivestream-rtveplayplus.rtve.es/rtvesec/int/tvei_ame_main_1080.m3u8
+#EXTINF:-1 tvg-id="TVEInternacionalAsia.es" tvg-name="TVE国际亚太" group-title="国际",TVE国际亚太
+https://rtvelivestream-rtveplayplus.rtve.es/rtvesec/int/tvei_asia_main_1080.m3u8
+#EXTINF:-1 tvg-id="TVEInternacionalEuropa.es" tvg-name="TVE国际欧洲" group-title="国际",TVE国际欧洲
+https://rtvelivestream-rtveplayplus.rtve.es/rtvesec/int/tvei_eu_main_1080.m3u8
+#EXTINF:-1 tvg-id="TVEStar.es" tvg-name="TVE Star" tvg-logo="https://i.ibb.co/j98NY8Mr/starcolor.png" group-title="国际",TVE Star
+https://rtvelivestream-rtveplayplus.rtve.es/rtvesec/int/star_main_1080.m3u8
+#EXTINF:-1 tvg-id="24Horas.es" tvg-name="TVE 24小时" tvg-logo="https://i.ibb.co/21sXZ3GT/24h.png" group-title="国际",TVE 24小时
+https://rtvelivestream.rtve.es/rtvesec/24h/24h_main_dvr.m3u8
+#EXTINF:-1 tvg-id="ShalomWorld.is" tvg-name="Shalom World" group-title="国际",Shalom World
+https://broadcaster-1.cclouds.in/srt-4/channel4_abr/playlist.m3u8

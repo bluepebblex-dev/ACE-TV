@@ -58,8 +58,9 @@ public class CastSender {
         void onState(JSONObject state);
     }
 
-    private static final int HTTP_TIMEOUT_MS = 3000;
-    private static final int TCP_PROBE_TIMEOUT_MS = 350;
+    private static final int HTTP_TIMEOUT_MS = 4000;
+    /** 手机经 Wi-Fi 打到电视，350ms 太紧（省电模式下首包常超过这个值），会误判为「没有设备」 */
+    private static final int TCP_PROBE_TIMEOUT_MS = 900;
     private static final int TCP_THREADS = 32;
 
     private final Context context;
@@ -170,14 +171,33 @@ public class CastSender {
             }
         }, "CastDiscoverScan");
 
+        // 第三条路：DLNA 组播。电视自带接收端（不用装 ACE TV）只能走这个
+        Thread dlna = new Thread(() -> {
+            try {
+                DlnaControl.discover(dev -> {
+                    if (found.put(dev.key(), dev) == null) {
+                        main.post(() -> callback.onFound(dev));
+                    }
+                });
+            } catch (Throwable th) {
+                LOG.e("CastSender.discover dlna: " + th);
+            } finally {
+                synchronized (lock) {
+                    lock.notifyAll();
+                }
+            }
+        }, "CastDiscoverDlna");
+
         udp.start();
         scan.start();
+        dlna.start();
 
         new Thread(() -> {
-            // UDP 三条广播轮次约 3 秒，扫描最多 8 秒；以扫描完成为准
+            // UDP 三条广播轮次约 3 秒，扫描最多 8 秒，DLNA 组播+拉描述约 6 秒；以最慢的为准
             try {
                 scan.join(9000);
                 udp.join(4000);
+                dlna.join(9000);
             } catch (InterruptedException ignored) {
             }
             if (finished.compareAndSet(false, true)) {
@@ -222,6 +242,11 @@ public class CastSender {
     public void cast(CastDevice device, String url, String title, String episode,
                      long positionMs, String sourceKey, String vodId, String headersJson,
                      ResultCallback callback) {
+        if (device != null && device.isDlna()) {
+            // 电视自带接收端：说不了我们的私有协议，走标准 UPnP
+            DlnaControl.cast(device, url, title, episode, positionMs, callback);
+            return;
+        }
         Map<String, String> params = new LinkedHashMap<>();
         params.put("do", CastProtocol.DO_CAST);
         params.put("url", url);
@@ -236,6 +261,10 @@ public class CastSender {
 
     /** 遥控：pause/resume/stop/seek/next/prev */
     public void control(CastDevice device, String cmd, String value, ResultCallback callback) {
+        if (device != null && device.isDlna()) {
+            DlnaControl.control(device, cmd, value, callback);
+            return;
+        }
         Map<String, String> params = new LinkedHashMap<>();
         params.put("do", CastProtocol.DO_CTL);
         params.put("cmd", cmd);
@@ -249,6 +278,11 @@ public class CastSender {
 
     /** 轮询接收端状态，回调在主线程 */
     public void state(CastDevice device, StateCallback callback) {
+        if (device != null && device.isDlna()) {
+            // DlnaControl 自己会回主线程
+            DlnaControl.state(device, callback);
+            return;
+        }
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {

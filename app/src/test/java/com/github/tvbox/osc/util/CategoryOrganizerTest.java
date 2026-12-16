@@ -81,7 +81,7 @@ public class CategoryOrganizerTest {
     }
 
     @Test
-    public void fallsBackToControlledNamesAndHidesBlockedBranches() {
+    public void fallsBackToControlledNamesAndKeepsFormerBlockedBranches() {
         List<MovieSort.SortData> input = Arrays.asList(
                 category("orphan-drama", "剧情片", "missing-parent"),
                 category("orphan-series", "国产剧", "another-missing-parent"),
@@ -93,12 +93,13 @@ public class CategoryOrganizerTest {
 
         List<MovieSort.SortData> groups = CategoryOrganizer.organize(input);
 
+        // 分类隐藏已摘除（2026-12-13）：原先被整枝丢弃的「伦理片」子分类现在正常并入电影组
         assertEquals(Arrays.asList("电影", "剧集", "其他"), names(groups));
         assertEquals(CategoryOrganizer.MOVIE_RECOMMENDATION, CategoryOrganizer.defaultChild(groups.get(0)).id);
-        assertEquals(Arrays.asList(CategoryOrganizer.MOVIE_RECOMMENDATION, "orphan-drama"), ids(groups.get(0).children));
+        assertEquals(Arrays.asList(CategoryOrganizer.MOVIE_RECOMMENDATION, "orphan-drama", "blocked-child"),
+                ids(groups.get(0).children));
         assertEquals("orphan-series", CategoryOrganizer.defaultChild(groups.get(1)).id);
-        assertEquals(Arrays.asList("unknown-01", "sports-01"), ids(groups.get(2).children));
-        assertFalse(ids(groups.get(0).children).contains("blocked-child"));
+        assertEquals(Arrays.asList("blocked-variant", "unknown-01", "sports-01"), ids(groups.get(2).children));
     }
 
     @Test
@@ -207,7 +208,8 @@ public class CategoryOrganizerTest {
     }
 
     @Test
-    public void blocksAdultCategoriesGracefully() {
+    public void keepsAdultCategoriesVisible() {
+        // 内容分级过滤已摘除（2026-12-13）：分类不再被整枝隐藏，原有的三条例行分类都应保留
         List<MovieSort.SortData> input = Arrays.asList(
                 category("c1", "动作片", null),
                 category("c2", "成人专区", null),
@@ -215,9 +217,11 @@ public class CategoryOrganizerTest {
                 category("c4", "香港三级片", null));
 
         List<MovieSort.SortData> groups = CategoryOrganizer.organize(input);
-        assertEquals(1, groups.size());
-        assertEquals(CategoryOrganizer.GROUP_MOVIE, groups.get(0).id);
-        assertEquals(Arrays.asList(CategoryOrganizer.MOVIE_RECOMMENDATION, "c1"), ids(groups.get(0).children));
+        List<String> all = new ArrayList<>();
+        for (MovieSort.SortData g : groups) all.addAll(ids(g.children));
+        for (String id : Arrays.asList("c1", "c2", "c3", "c4")) {
+            assertTrue(id + " 应保留", all.contains(id));
+        }
     }
 
     @Test

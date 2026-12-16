@@ -282,5 +282,11 @@
     <string name="live_pref_show_speed">显示网速</string>
     <string name="live_pref_reverse">换台反转</string>
     <string name="live_pref_cross_group">跨分类换台</string>
+    <string name="live_pref_show_stats">播放统计浮层</string>
+    <string name="play_stats_button_cd">影片信息</string>
+    <string name="play_stats_shown">影片信息已显示</string>
+    <string name="play_stats_hidden">影片信息已隐藏</string>
+    <string name="play_episode_button">选集</string>
+    <string name="play_episode_title">选择剧集</string>
     <string name="live_exit_confirm">确定</string>
 </resources>

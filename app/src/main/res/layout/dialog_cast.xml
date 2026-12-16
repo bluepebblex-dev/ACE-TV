@@ -57,7 +57,7 @@
                 android:layout_height="@dimen/vs_55"
                 android:layout_weight="1"
                 android:background="@drawable/button_dialog_vod"
-                android:hint="手动输入 IP，如 192.168.50.213"
+                android:hint="手动输入 IP，如 192.168.1.100"
                 android:inputType="text"
                 android:paddingStart="@dimen/vs_12"
                 android:paddingEnd="@dimen/vs_12"

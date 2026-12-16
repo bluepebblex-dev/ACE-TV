@@ -134,4 +134,6 @@
     <color name="st_scrim_clear">#000B0E12</color>
     <!-- 角标底色：72% 不透明的 st_bg -->
     <color name="st_badge_bg">#B80B0E12</color>
+    <!-- 换台右上角频道序号：绿色 -->
+    <color name="live_channel_badge">#35E06A</color>
 </resources>

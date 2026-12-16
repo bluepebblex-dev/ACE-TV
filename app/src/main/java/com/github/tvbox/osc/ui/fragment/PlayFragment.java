@@ -79,6 +79,7 @@ import com.github.tvbox.osc.ui.activity.DetailActivity;
 import com.github.tvbox.osc.ui.adapter.SelectDialogAdapter;
 import com.github.tvbox.osc.ui.dialog.CastDialog;
 import com.github.tvbox.osc.ui.dialog.DanmuSettingDialog;
+import com.github.tvbox.osc.ui.dialog.MediaSettingDialog;
 import com.github.tvbox.osc.ui.dialog.SearchSubtitleDialog;
 import com.github.tvbox.osc.ui.dialog.SelectDialog;
 import com.github.tvbox.osc.ui.dialog.SubtitleDialog;
@@ -188,6 +189,7 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     public MyVideoView mVideoView;
+    private com.github.tvbox.osc.player.StatsOverlayView statsOverlay;
     private TextView mPlayLoadTip;
     private ImageView mPlayLoadErr;
     private ProgressBar mPlayLoading;
@@ -266,6 +268,56 @@ public class PlayFragment extends BaseLazyFragment {
         return mController;
     }
 
+    /** 播放栏 ⓘ 按钮：一键切影片信息浮层，不必再进设置里翻开关。 */
+    private void toggleStatsOverlay() {
+        boolean on = !com.github.tvbox.osc.player.PlaybackStatsCollector.enabled();
+        com.github.tvbox.osc.util.LOG.i("Vod stats toggle -> " + on);
+        com.github.tvbox.osc.player.PlaybackStatsCollector.setEnabled(on);
+        if (statsOverlay != null) statsOverlay.setEnabled(on);
+        if (on) bindStatsCollector(); // 播放中才开浮层：此刻必须立即绑定，否则永远空框
+        if (mController != null) mController.setStatsButtonState(on);
+        android.widget.Toast.makeText(requireContext(),
+                on ? R.string.play_stats_shown : R.string.play_stats_hidden,
+                android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** 播放栏「选集」按钮：弹出当前线路剧集列表，选中即切集，无需返回详情页。 */
+    private void showEpisodeDialog() {
+        if (mActivity == null || mVodInfo == null || mVodInfo.seriesMap == null) return;
+        final List<VodInfo.VodSeries> series = mVodInfo.seriesMap.get(mVodInfo.playFlag);
+        if (series == null || series.isEmpty()) {
+            android.widget.Toast.makeText(requireContext(), "当前线路暂无剧集", android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        final List<String> names = episodeNames(series);
+        SelectDialog<String> dialog = new SelectDialog<>(mActivity);
+        dialog.setTip(getString(R.string.play_episode_title));
+        dialog.setAdapter(null, new SelectDialogAdapter.SelectDialogInterface<String>() {
+            @Override public void click(String value, int pos) {
+                if (pos < 0 || pos >= series.size()) return;
+                setEpisode(mVodInfo, pos, series.size());
+                play(false);
+                dialog.dismiss();
+            }
+            @Override public String getDisplay(String val) { return val; }
+        }, SelectDialogAdapter.stringDiff, names, mVodInfo.getplayIndex());
+        dialog.show();
+    }
+
+    private boolean bindStatsCollector() {
+        try {
+            if (statsOverlay != null && mVideoView != null
+                    && mVideoView.getMediaPlayer() instanceof com.github.tvbox.osc.player.EXOmPlayer) {
+                com.github.tvbox.osc.player.PlaybackStatsCollector c =
+                        ((com.github.tvbox.osc.player.EXOmPlayer) mVideoView.getMediaPlayer()).attachStats();
+                if (c != null) { statsOverlay.bind(c); return true; }
+            }
+        } catch (Throwable t) {
+            com.github.tvbox.osc.util.LOG.e("vod bind stats failed: " + t);
+        }
+        return false;
+    }
+
     private void initView() {
         EventBus.getDefault().register(this);
         mHandler = new Handler(new Handler.Callback() {
@@ -295,6 +347,24 @@ public class PlayFragment extends BaseLazyFragment {
             }
         });
         mVideoView = findViewById(R.id.mVideoView);
+        try {
+            android.widget.FrameLayout root = (android.widget.FrameLayout) getView();
+            if (root != null) {
+                statsOverlay = new com.github.tvbox.osc.player.StatsOverlayView(root);
+                statsOverlay.setEnabled(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled());
+                bindStatsCollector();
+                mHandler.postDelayed(new Runnable() {
+                    int tries = 0;
+                    @Override public void run() {
+                        if (statsOverlay == null || ++tries > 8) return;
+                        if (bindStatsCollector()) return;
+                        mHandler.postDelayed(this, 500);
+                    }
+                }, 300);
+            }
+        } catch (Throwable t) {
+            com.github.tvbox.osc.util.LOG.e("stats overlay init failed: " + t);
+        }
         mPlayLoadTip = findViewById(R.id.play_load_tip);
         mPlayLoading = findViewById(R.id.play_loading);
         mPlayLoadErr = findViewById(R.id.play_load_error);
@@ -305,8 +375,22 @@ public class PlayFragment extends BaseLazyFragment {
         ProgressManager progressManager = new ProgressManager() {
             @Override
             public void saveProgress(String url, long progress) {
-                if (videoDuration == 0) return;
-                CacheManager.save(MD5.string2MD5(url), progress);
+                if (progress < 0) return; // 负值是无效值,忽略
+                String key = MD5.string2MD5(url);
+                if (progress == 0) {
+                    // 播放完成(BaseVideoView.onCompletion 传 0):删除进度键和时长键,
+                    // 否则历史页还会残留"看过"进度。同步清 position 与 _dur。
+                    CacheManager.delete(key, 0L);
+                    CacheManager.delete(MD5.string2MD5(url + "_dur"), 0L);
+                    return;
+                }
+                CacheManager.save(key, progress);
+                // 同时记录时长，供历史页算真实播放百分比（电影没有集数，只能靠时间进度）
+                try {
+                    long dur = mVideoView != null ? mVideoView.getDuration() : -1;
+                    if (dur > 0) CacheManager.save(MD5.string2MD5(url + "_dur"), dur);
+                } catch (Throwable ignored) {
+                }
             }
 
             @Override
@@ -328,6 +412,21 @@ public class PlayFragment extends BaseLazyFragment {
             }
         };
         mVideoView.setProgressManager(progressManager);
+        // ⓘ 影片信息按钮：点击直接切统计浮层，并同步高亮状态
+        mController.setStatsToggleListener(new Runnable() {
+            @Override public void run() { toggleStatsOverlay(); }
+        });
+        // 选集：弹出当前线路剧集列表，选中即切集
+        mController.setEpisodeListener(new Runnable() {
+            @Override public void run() { showEpisodeDialog(); }
+        });
+        // ⓘ 长按打开播放器设置（统计浮层开关 / HLS 预取并发）
+        mController.setStatsLongClickListener(new Runnable() {
+            @Override public void run() {
+                if (mActivity != null) new MediaSettingDialog(mActivity).show();
+            }
+        });
+        mController.setStatsButtonState(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled());
         mController.setListener(new VodController.VodControlListener() {
 
             @Override
@@ -404,6 +503,7 @@ public class PlayFragment extends BaseLazyFragment {
                 autoRetryCount = 0;
                 compatDowngraded = false;
                 triedCompatModes.clear();
+                if (stallWatchdog != null) stallWatchdog.disarm();
                 play(replay);
             }
 
@@ -909,6 +1009,11 @@ public class PlayFragment extends BaseLazyFragment {
                             triedCompatModes.clear();
                             compatDowngraded = false;
                         }
+                        // 诊断浮层：当前源站/线路/URL
+                        com.github.tvbox.osc.player.PlaybackDiagnostics.setCurrentUrl(url);
+                        com.github.tvbox.osc.player.PlaybackDiagnostics.setSourceLine(
+                                sourceBean == null ? sourceKey : sourceBean.getName(),
+                                mVodInfo == null ? "" : mVodInfo.playFlag);
                         recordCurrentCompatMode();
                         try {
                             int playerType = mVodPlayerCfg.getInt("pl");
@@ -955,6 +1060,10 @@ public class PlayFragment extends BaseLazyFragment {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, -1, true);
                         }
                         mVideoView.setProgressKey(progressKey);
+                        // 6 并发分片预取：m3u8 点播起播时独立拉清单 + 预取后续 6 片（突破单连接限速）
+                        if (url.contains("m3u8") && !url.contains("127.0.0.1") && !url.contains("/dash/")) {
+                            com.github.tvbox.osc.util.stream.HlsSegmentPrefetcher.get().triggerVod(url, url, null, headers);
+                        }
                         if (headers != null) {
                             mVideoView.setUrl(url, headers);
                         } else {
@@ -1474,6 +1583,7 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onPause() {
         super.onPause();
+        if (stallWatchdog != null) stallWatchdog.suspend();
         if (mVideoView != null) {
             getVodController().mProgressTop.setAlpha(0);
             mVideoView.pause();
@@ -1483,6 +1593,7 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onResume() {
         super.onResume();
+        if (stallWatchdog != null) stallWatchdog.resume();
         if (mVideoView != null) {
             getVodController().mProgressTop.setAlpha(1);
             mVideoView.resume();
@@ -1492,10 +1603,12 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onHiddenChanged(boolean hidden) {
         if (hidden) {
+            if (stallWatchdog != null) stallWatchdog.suspend();
             if (mVideoView != null) {
                 mVideoView.pause();
             }
         } else {
+            if (stallWatchdog != null) stallWatchdog.resume();
             if (mVideoView != null) {
                 mVideoView.resume();
             }
@@ -1505,6 +1618,8 @@ public class PlayFragment extends BaseLazyFragment {
 
     @Override
     public void onDestroyView() {
+        if (stallWatchdog != null) { stallWatchdog.disarm(); stallWatchdog = null; }
+        if (statsOverlay != null) statsOverlay.shutdown();
         super.onDestroyView();
         stopCastStateLoop();
         if (isCastMode()) CastStateHolder.setCasting(false);
@@ -1651,6 +1766,41 @@ public class PlayFragment extends BaseLazyFragment {
     private long playRequestAt = 0;
     private boolean firstFrameRecorded = false;
 
+    /** 播放中卡顿自愈看门狗：出首帧后监控缓冲停滞，超时自动换线/换源 */
+    private com.github.tvbox.osc.player.StallWatchdog stallWatchdog = null;
+
+    private void initStallWatchdog() {
+        if (stallWatchdog != null) return;
+        stallWatchdog = new com.github.tvbox.osc.player.StallWatchdog(
+                new com.github.tvbox.osc.player.StallWatchdog.Probe() {
+                    @Override public long positionMs() {
+                        return mVideoView == null ? -1 : mVideoView.getCurrentPosition();
+                    }
+                    @Override public int playState() {
+                        return mVideoView == null ? -1 : mVideoView.getCurrentPlayState();
+                    }
+                    @Override public int bufferedPercent() {
+                        return mVideoView == null ? -1 : mVideoView.getBufferedPercentage();
+                    }
+                },
+                stalledMs -> {
+                    // 卡顿确认：记失败（接入 SiteQualityStore 熔断/冷却），再走现有换线/换源链
+                    com.github.tvbox.osc.util.LOG.i("StallWatchdog: 卡顿 " + stalledMs + "ms，自动换线/换源");
+                    if (stallWatchdog != null) stallWatchdog.restAfterFailover();
+                    recordFailure();
+                    showSwitchToast("检测到持续卡顿，正在自动切换线路");
+                    // 卡顿是源站拉流慢，重试同一地址无意义：直接跳过同址重试进入换线/换源
+                    autoRetryCount = 1;
+                    if (!autoRetry()) {
+                        if (isAdded()) {
+                            requireActivity().runOnUiThread(() ->
+                                    setTip("网络持续卡顿，请检查线路或网络", false, true));
+                        }
+                    }
+                });
+        com.github.tvbox.osc.player.PlaybackDiagnostics.setWatchdog(stallWatchdog);
+    }
+
     private void onFirstFrame() {
         if (firstFrameRecorded || mVodInfo == null) return;
         firstFrameRecorded = true;
@@ -1662,6 +1812,11 @@ public class PlayFragment extends BaseLazyFragment {
         mHandler.sendEmptyMessageDelayed(MSG_BLACK_SCREEN_CHECK, BLACK_SCREEN_CHECK_MS);
         mHandler.removeMessages(MSG_STABLE_PLAY);
         mHandler.sendEmptyMessageDelayed(MSG_STABLE_PLAY, STABLE_PLAY_MS);
+        // 出首帧后启动卡顿自愈监控（仅独立播放页有换线/换源链）
+        if (isStandalone() && !extPlay) {
+            initStallWatchdog();
+            if (stallWatchdog != null) stallWatchdog.arm();
+        }
     }
 
     private void recordCurrentCompatMode() {
@@ -1766,6 +1921,9 @@ public class PlayFragment extends BaseLazyFragment {
     }
 
     private void recordFailure() {
+        com.github.tvbox.osc.player.PlaybackDiagnostics.recordFail(
+                "换源(" + (sourceBean == null ? sourceKey : sourceBean.getName()) + "/"
+                        + (mVodInfo == null ? "?" : mVodInfo.playFlag) + ")");
         SiteQualityStore.recordFailure(sourceKey);
         if (mVodInfo != null) {
             if (mVodInfo.name != null) {

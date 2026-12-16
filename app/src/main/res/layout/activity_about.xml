@@ -177,6 +177,67 @@
             android:text="@string/about_analytics_note"
             android:textAppearance="@style/TextAppearance.Summer.Caption"
             android:textColor="@color/st_text_tertiary" />
+
+        <!-- 播放统计浮层开关：点击切换，播放页 ⓘ 短按显隐 -->
+        <TextView
+            android:id="@+id/aboutPlayStats"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_14"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_240"
+            android:nextFocusRight="@id/aboutScroll"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body" />
+
+        <!-- HLS 预取并发：点击在 1-6 间循环，晚高峰卡顿时可下调 -->
+        <TextView
+            android:id="@+id/aboutHlsParallel"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_10"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_240"
+            android:nextFocusRight="@id/aboutScroll"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body" />
+
+        <!-- 设备性能评测：跑分→综合评分/分项得分→拉切片并发建议 -->
+        <TextView
+            android:id="@+id/aboutDeviceBench"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_10"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_240"
+            android:nextFocusRight="@id/aboutScroll"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:text="@string/about_device_bench"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_8"
+            android:maxWidth="@dimen/vs_300"
+            android:text="@string/about_play_stats_note"
+            android:textAppearance="@style/TextAppearance.Summer.Caption"
+            android:textColor="@color/st_text_tertiary" />
     </LinearLayout>
     </ScrollView>
 

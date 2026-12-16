@@ -1,5 +1,6 @@
 package com.github.tvbox.osc.ui.activity;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.text.TextUtils;
 import android.view.View;
@@ -16,12 +17,15 @@ import com.github.tvbox.osc.server.ControlManager;
 import com.github.tvbox.osc.ui.dialog.ApiDialog;
 import com.github.tvbox.osc.ui.dialog.TipDialog;
 import com.github.tvbox.osc.ui.tv.Motion;
+import com.github.tvbox.osc.util.DeviceBenchmark;
 import com.github.tvbox.osc.util.FastClickCheckUtil;
 import com.github.tvbox.osc.util.HawkConfig;
 import com.github.tvbox.osc.util.MD5;
 import com.orhanobut.hawk.Hawk;
 
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 关于页：应用名、版本和 about_content（简介、内容声明、隐私、开源说明）。
@@ -31,6 +35,9 @@ public class AboutActivity extends BaseActivity {
 
     private View resetSourceBtn;
     private TextView sourceStatusView;
+    private TextView hlsParallelBtn;
+    private TextView deviceBenchBtn;
+    private static final ExecutorService BENCH_EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override
     protected int getLayoutResID() {
@@ -59,6 +66,12 @@ public class AboutActivity extends BaseActivity {
         customSourceBtn.setOnFocusChangeListener(buttonFocus);
         resetSourceBtn.setOnFocusChangeListener(buttonFocus);
         analytics.setOnFocusChangeListener(buttonFocus);
+        TextView playStatsBtn = findViewById(R.id.aboutPlayStats);
+        hlsParallelBtn = findViewById(R.id.aboutHlsParallel);
+        deviceBenchBtn = findViewById(R.id.aboutDeviceBench);
+        playStatsBtn.setOnFocusChangeListener(buttonFocus);
+        hlsParallelBtn.setOnFocusChangeListener(buttonFocus);
+        deviceBenchBtn.setOnFocusChangeListener(buttonFocus);
 
         disclaimerBtn.setOnClickListener(v -> {
             FastClickCheckUtil.check(v);
@@ -126,6 +139,42 @@ public class AboutActivity extends BaseActivity {
             holder[0].show();
         });
 
+        // 播放统计浮层：点击切换开关，文字即时反映状态
+        updatePlayStatsText(playStatsBtn);
+        playStatsBtn.setOnClickListener(v -> {
+            FastClickCheckUtil.check(v);
+            com.github.tvbox.osc.util.HawkUtils.nextStatsOverlay();
+            updatePlayStatsText(playStatsBtn);
+        });
+
+        // HLS 预取并发：点击 1→2→...→6→1 循环，文字即时反映
+        updateHlsParallelText(hlsParallelBtn);
+        hlsParallelBtn.setOnClickListener(v -> {
+            FastClickCheckUtil.check(v);
+            com.github.tvbox.osc.util.HawkUtils.nextHlsPrefetchParallel();
+            updateHlsParallelText(hlsParallelBtn);
+        });
+
+        // 设备性能评测：TV 基准跑分 → 评分/分项/并发建议 → 一键应用
+        updateDeviceBenchText(DeviceBenchmark.load());
+        deviceBenchBtn.setOnClickListener(v -> {
+            FastClickCheckUtil.check(v);
+            final AlertDialog[] waiting = new AlertDialog[1];
+            waiting[0] = new AlertDialog.Builder(this)
+                    .setTitle(R.string.about_device_bench_title)
+                    .setMessage(R.string.about_device_bench_running)
+                    .setCancelable(false)
+                    .show();
+            BENCH_EXECUTOR.execute(() -> {
+                final DeviceBenchmark.Score s = DeviceBenchmark.run(this);
+                runOnUiThread(() -> {
+                    waiting[0].dismiss();
+                    updateDeviceBenchText(s);
+                    showDeviceBenchResult(s);
+                });
+            });
+        });
+
         updateAnalyticsText(analytics);
         analytics.setOnClickListener(v -> {
             FastClickCheckUtil.check(v);
@@ -164,6 +213,48 @@ public class AboutActivity extends BaseActivity {
     private void updateAnalyticsText(TextView view) {
         view.setText(getString(R.string.about_analytics,
                 MonetizationManager.analyticsAllowed() ? "已开启" : "已关闭"));
+    }
+
+    private void updatePlayStatsText(TextView view) {
+        String[] states = getResources().getStringArray(R.array.media_content_General_StatsOverlay);
+        boolean on = com.github.tvbox.osc.util.HawkUtils.getStatsOverlay();
+        view.setText(getString(R.string.about_play_stats, states[on ? 1 : 0]));
+    }
+
+    private void updateHlsParallelText(TextView view) {
+        int n = com.github.tvbox.osc.util.HawkUtils.getHlsPrefetchParallel();
+        view.setText(getString(R.string.about_hls_parallel, String.valueOf(n)));
+    }
+
+    private void updateDeviceBenchText(DeviceBenchmark.Score s) {
+        if (s == null) deviceBenchBtn.setText(R.string.about_device_bench);
+        else deviceBenchBtn.setText(getString(R.string.about_device_bench_score, s.total, s.grade));
+    }
+
+    private void showDeviceBenchResult(DeviceBenchmark.Score s) {
+        StringBuilder b = new StringBuilder();
+        b.append("综合 ").append(s.total).append(" / 100    评级 ").append(s.grade).append("\n\n");
+        b.append("分项得分\n")
+                .append("  CPU 单核      ").append(s.cpuSingle).append(" / 30\n")
+                .append("  CPU 多核      ").append(s.cpuMulti).append(" / 20\n")
+                .append("  硬解码能力   ").append(s.codec).append(" / 25\n")
+                .append("  内存            ").append(s.memory).append(" / 15\n")
+                .append("  平台特性      ").append(s.platform).append(" / 10\n\n");
+        b.append("测试明细\n");
+        for (String line : s.details) b.append("  · ").append(line).append("\n");
+        b.append("\n拉切片线程建议\n").append(s.advice).append("\n");
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about_device_bench_title)
+                .setMessage(b.toString())
+                .setPositiveButton(getString(R.string.about_device_bench_apply, s.recommendedParallel),
+                        (d, w) -> {
+                            DeviceBenchmark.applyParallel(s);
+                            updateHlsParallelText(hlsParallelBtn);
+                            Toast.makeText(this, "已应用并发 " + s.recommendedParallel + " 路", Toast.LENGTH_SHORT).show();
+                            d.dismiss();
+                        })
+                .setNegativeButton(android.R.string.cancel, (d, w) -> d.dismiss())
+                .show();
     }
 
     @Override

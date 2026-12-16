@@ -113,4 +113,13 @@ public class EXOmPlayer extends ExoMediaPlayer {
         mMediaPlayer.addListener(listener);
     }
 
+    /** 统计浮层：把采集器挂到底层 ExoPlayer（幂等）。播放页起播后调用。 */
+    private volatile PlaybackStatsCollector statsCollector;
+    public PlaybackStatsCollector attachStats() {
+        if (statsCollector == null && mMediaPlayer != null) {
+            statsCollector = PlaybackStatsCollector.attach(mMediaPlayer);
+        }
+        return statsCollector;
+    }
+    public PlaybackStatsCollector getStats() { return statsCollector; }
 }

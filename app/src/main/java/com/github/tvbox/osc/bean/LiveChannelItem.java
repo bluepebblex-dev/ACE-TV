@@ -114,6 +114,11 @@ public class LiveChannelItem {
     private String catchupSource;
     /** 合并进本频道的原始频道名，用于兼容旧版按频道名存储的数据 */
     private ArrayList<String> aliases = new ArrayList<>();
+    /**
+     * 本频道在 m3u 源里的出现顺序（从 0 开始，取所有线路中最早的一条）。
+     * 直播源已按用户指定的频道表排序，所以这个值最小的就是「1 频道」。
+     */
+    private int sourceOrder = Integer.MAX_VALUE;
     /** 与 channelUrls 一一对应的线路 User-Agent，没有时为 null */
     private ArrayList<String> lineUserAgents = new ArrayList<>();
 
@@ -123,6 +128,14 @@ public class LiveChannelItem {
 
     public void setChannelKey(String channelKey) {
         this.channelKey = channelKey;
+    }
+
+    public int getSourceOrder() {
+        return sourceOrder;
+    }
+
+    public void setSourceOrder(int sourceOrder) {
+        this.sourceOrder = sourceOrder;
     }
 
     public String getTvgName() {

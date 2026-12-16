@@ -422,29 +422,34 @@ public class RemoteServer extends NanoHTTPD {
 
     @SuppressLint("DefaultLocale")
     public static String getLocalIPAddress(Context context) {
-        WifiManager wifiManager = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
-        int ipAddress = wifiManager.getConnectionInfo().getIpAddress();
-        if (ipAddress == 0) {
-            try {
-                Enumeration < NetworkInterface > enumerationNi = NetworkInterface.getNetworkInterfaces();
-                while (enumerationNi.hasMoreElements()) {
-                    NetworkInterface networkInterface = enumerationNi.nextElement();
-                    String interfaceName = networkInterface.getDisplayName();
-                    if (ETH_PATTERN.matcher(interfaceName).matches() || interfaceName.equals("wlan0")) {
-                        Enumeration < InetAddress > enumIpAddr = networkInterface.getInetAddresses();
-                        while (enumIpAddr.hasMoreElements()) {
-                            InetAddress inetAddress = enumIpAddr.nextElement();
-                            if (!inetAddress.isLoopbackAddress() && inetAddress instanceof Inet4Address) {
-                                return inetAddress.getHostAddress();
-                            }
-                        }
-                    }
+        // 先枚举网卡：不依赖定位权限（Android 13+ getConnectionInfo 会退化），
+        // 也能避开蜂窝/VPN 地址，避免扫描网段算错导致「一台设备都发现不了」。
+        try {
+            Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
+            String fallback = null;
+            while (nis.hasMoreElements()) {
+                NetworkInterface ni = nis.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                String name = ni.getDisplayName() == null ? "" : ni.getDisplayName();
+                for (Enumeration<InetAddress> addrs = ni.getInetAddresses(); addrs.hasMoreElements(); ) {
+                    InetAddress a = addrs.nextElement();
+                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress()) continue;
+                    if (!a.isSiteLocalAddress()) continue;
+                    String ip = a.getHostAddress();
+                    if ("wlan0".equals(name) || ETH_PATTERN.matcher(name).matches()) return ip;
+                    if (fallback == null) fallback = ip;
                 }
-            } catch (SocketException e) {
-                e.printStackTrace();
             }
-        } else {
-            return String.format("%d.%d.%d.%d", (ipAddress & 0xff), (ipAddress >> 8 & 0xff), (ipAddress >> 16 & 0xff), (ipAddress >> 24 & 0xff));
+            if (fallback != null) return fallback;
+        } catch (Throwable ignored) {
+        }
+        try {
+            WifiManager wifiManager = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
+            int ipAddress = wifiManager.getConnectionInfo().getIpAddress();
+            if (ipAddress != 0) {
+                return String.format("%d.%d.%d.%d", (ipAddress & 0xff), (ipAddress >> 8 & 0xff), (ipAddress >> 16 & 0xff), (ipAddress >> 24 & 0xff));
+            }
+        } catch (Throwable ignored) {
         }
         return "0.0.0.0";
     }

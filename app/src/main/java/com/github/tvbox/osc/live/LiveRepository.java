@@ -172,6 +172,10 @@ public final class LiveRepository {
             }
         }
         if (!usingCustomLive) {
+            // 中国移动 IPTV（用户导入的 cmcc.m3u，189 频道）优先于内置兜底源
+            appendEntries(entries, "iptv_cn", readRaw(R.raw.iptv_cn), false);
+            // 国际频道源（各国际广播机构官方公开流，组-title=国际）；放在国内源之后，国内编号不变
+            appendEntries(entries, "intl", readRaw(R.raw.intl), false);
             appendEntries(entries, "remote", readRemoteLive(), false);
             appendEntries(entries, "verified", readRaw(R.raw.verified_live_fallback), false);
             appendEntries(entries, "curated", readRaw(R.raw.live_curated), false);

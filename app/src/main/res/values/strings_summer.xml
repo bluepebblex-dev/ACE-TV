@@ -29,6 +29,14 @@
     <string name="update_no_browser">No browser found. Download manually: %1$s</string>
     <string name="about_analytics">Anonymous analytics: %1$s</string>
     <string name="about_analytics_note">On by default. Only app version, channel, device type, playback scene and a random install ID are sent; no source URLs or search terms. You can turn it off at any time.</string>
+    <string name="about_play_stats">Playback stats overlay: %1$s</string>
+    <string name="about_hls_parallel">Prefetch parallelism: %1$s</string>
+    <string name="about_device_bench">Device benchmark: tap to test</string>
+    <string name="about_device_bench_score">Device benchmark: %1$d / %2$s</string>
+    <string name="about_device_bench_title">Device Benchmark</string>
+    <string name="about_device_bench_running">Testing, please wait… (2–8s)</string>
+    <string name="about_device_bench_apply">Apply recommended %1$d parallel</string>
+    <string name="about_play_stats_note">Tap ⓘ during playback for live stats; long-press ⓘ for player settings.</string>
     <string name="about_custom_source">Custom Config Source</string>
     <string name="about_reset_source">Restore Default Source</string>
     <string name="about_custom_source_hint">Using built-in default source. Tap above to add your own config URL.</string>

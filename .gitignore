@@ -104,3 +104,6 @@ lint/tmp/
 
 *.hprof
 output-metadata.json
+
+# 本地代码索引缓存（工具生成，不入库）
+.codegraph/

@@ -34,6 +34,32 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <!-- 换台后右上角显示的绿色频道序号，5 秒后自动消失 -->
+    <TextView
+        android:id="@+id/tv_channel_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="64dp"
+        android:layout_marginEnd="48dp"
+        android:background="@drawable/live_channel_badge_bg"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minWidth="96dp"
+        android:paddingStart="20dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="6dp"
+        android:shadowColor="@color/color_FF000000"
+        android:shadowDx="0"
+        android:shadowDy="0"
+        android:shadowRadius="6"
+        android:textColor="@color/live_channel_badge"
+        android:textSize="52sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/tvLeftChannelListLayout"
         android:layout_width="wrap_content"

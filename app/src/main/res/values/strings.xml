@@ -245,6 +245,8 @@
     <!--    用于解释怎么处理数据  -->
     <string-array name="media_content_tag_General">
         <item>VodPlayerPreferred</item>
+        <item>StatsOverlay</item>
+        <item>HlsPrefetchParallel</item>
     </string-array>
 
     <string-array name="media_content_tag_ExoPlayer">
@@ -260,6 +262,8 @@
     <!--    用于展示名称-->
     <string-array name="media_content_General">
         <item>VodPlayerPreferred</item>
+        <item>StatsOverlay</item>
+        <item>HlsPrefetchParallel</item>
         <!--        用于强制使用设置中的配置 比如设置 首选设置配置 ,首选配置文件 优先单独设置的就不管-->
     </string-array>
 
@@ -290,6 +294,26 @@
     <string-array name="media_content_General_VodPlayerPreferred">
         <item>Prefer configuration address</item>
         <item>Prefer setting configuration</item>
+    </string-array>
+
+    <!-- 播放统计浮层开关 -->
+    <string-array name="media_content_General_StatsOverlay">
+        <item>Off</item>
+        <item>On</item>
+    </string-array>
+
+    <!-- HLS 预取并发上限（自适应读因子激进档） -->
+    <string-array name="media_content_General_HlsPrefetchParallel">
+        <item>1 (gentle)</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6 (aggressive, default)</item>
+        <item>7 (reckless)</item>
+        <item>8 (hold my beer)</item>
+        <item>9 (CDN hates you)</item>
+        <item>10 (full send)</item>
     </string-array>
 
     <!-- 结束 视频设置 相关配置 -->
@@ -326,5 +350,11 @@
     <string name="live_pref_show_speed">Show speed</string>
     <string name="live_pref_reverse">Reverse channel keys</string>
     <string name="live_pref_cross_group">Cross-group switching</string>
+    <string name="live_pref_show_stats">Playback stats overlay</string>
+    <string name="play_stats_button_cd">Playback info</string>
+    <string name="play_stats_shown">Playback info shown</string>
+    <string name="play_stats_hidden">Playback info hidden</string>
+    <string name="play_episode_button">Episodes</string>
+    <string name="play_episode_title">Select episode</string>
     <string name="live_exit_confirm">Confirm</string>
 </resources>

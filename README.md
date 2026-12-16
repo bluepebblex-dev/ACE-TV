@@ -1,17 +1,62 @@
-# Summer TV
+# ACE TV
+
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Android](https://img.shields.io/badge/Android-5.0%2B%20(API%2021)-3DDC84.svg)](https://developer.android.com)
+[![Release](https://img.shields.io/github/v/release/bluepebblex-dev/ACE-TV?label=latest)](https://github.com/bluepebblex-dev/ACE-TV/releases)
 
 面向 Android TV / 电视盒子的播放器定制版，基于开源 TVBox 项目改版，主打遥控器友好的大屏体验。
 
 本项目为个人定制版本，通过旁加载方式小范围分发，不在任何应用商店上架。
 
-## 能力
+## 亮点
 
-- 电视端界面，适合遥控器操作
-- 点播、直播、收藏、历史记录
-- 默认开箱使用内置配置；不提供繁杂设置页，点首页左上角的 Summer TV 标志进入「关于」，支持「自定义配置源」与「恢复内置默认源」
-- 搜索结果与线路按本机播放记录、实测清晰度与测速排序，支持「仅看可播」智能筛选（凑够 5 个 1080P+ 自动早停并标注清晰度）、单击海报无感优选直达，以及播放失败时自动换线路、换同名站点
-- 应用内更新检查
-- **最低系统要求**：Android 5.0+（API 21+）
+- **遥控器优先的大屏交互**：首页、分类墙、聚合选片、详情页全链路适配方向键与 OK 键；支持点播与直播。
+- **6 并发 HLS 分片预取**：播放前按内存预算预取后续分片，边播边填，降低换源与弱网卡顿；缓存上限随设备内存动态调整，低内存自动收缩，避免老电视 OOM。
+- **自适应读因子**：按缓存水位（饥饿 / 稳态 / 饱满）动态调节并发，缓存吃紧时多拉、富余时省流。
+- **播放统计浮层**（Stats for nerds）：分辨率、编解码、码率、丢帧、卡顿、缓冲健康、起播耗时、预取命中与水位档位，排障一眼可见；播控栏 ⓘ 按钮随时切换。
+- **自建投屏**：手机与电视直连、直链起播与遥控；DLNA 双通道发现。
+- **IPTV 直播**：内置分组归一的频道列表（央视 / 卫视 / 地方 / 体育 / 少儿 / 影视 / 财经 / 纪录），同一频道 4K/HD/标清多线路合并，上下换台、左右换源。
+- **智能选源**：搜索结果与线路按本机播放记录、实测清晰度与测速排序，「仅看可播」智能筛选（凑够 5 个 1080P+ 自动早停并标注清晰度）、单击海报无感优选直达，播放失败时自动换线路、换同名站点。
+- **历史进度续播**：对齐桌面端样式，百分比、继续按钮、标题计数；看完自动清进度。
+- **应用内更新检查**：不自动下载安装，发现新版本仅提示并跳转浏览器。
+
+**最低系统要求**：Android 5.0+（API 21+）。
+
+## 快速开始
+
+从 [Releases](https://github.com/bluepebblex-dev/ACE-TV/releases) 下载最新 `universal` 安装包（同时含 arm64-v8a 与 armeabi-v7a，电视与手机通吃），用 U 盘、局域网或浏览器下载到设备后自行安装。
+
+首次进入首页需同意使用声明。默认开箱使用内置配置；点首页左上角 ACE TV 标志进入「关于」，可「自定义配置源」或「恢复内置默认源」。
+
+## 从源码构建
+
+```bash
+# 必须用 JDK 17（默认 JDK 25 会让 Gradle 7.5 失败）
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"   # macOS
+
+# 打通用包（arm64 + v7a）
+./gradlew assembleUniversalGenericNormalRelease
+
+# 产物
+ls app/build/outputs/apk/universalGenericNormal/release/
+```
+
+项目内附 `deploy.sh` 可一键打包、签名、装机与启动，详见脚本头部说明。公开分发的 APK 使用固定 release 签名；未提供签名配置时 release 构建会直接失败，不会产出未签名包。
+
+## 项目结构
+
+```
+app/src/main/java/com/github/tvbox/osc/
+├── player/                 播放器、统计采集、播控栏
+│   └── PlaybackStatsCollector.java / StatsOverlayView.java
+├── util/stream/            HLS 分片预取器与预取 DataSource
+│   └── HlsSegmentPrefetcher.java / PrefetchHlsDataSource.java
+├── live/                   IPTV 频道分组与仓库
+├── cast/                   自建投屏与 DLNA
+├── ui/                     首页 / 详情 / 播放 / 直播 / 设置
+└── bean/                   数据模型
+app/src/main/res/raw/        内置配置与直播源
+```
 
 ## 内容声明
 
@@ -71,4 +116,4 @@
 
 ## 变更记录
 
-见 `CHANGELOG.md`。
+见 `CHANGELOG.md`。贡献指南见 `CONTRIBUTING.md`。

@@ -1,6 +1,6 @@
 # NOTICE
 
-Summer TV 是基于开源 TVBox / Android TV 播放器项目的定制版本。
+ACE TV 是基于开源 TVBox / Android TV 播放器项目的定制版本。
 
 ## 上游与许可证
 

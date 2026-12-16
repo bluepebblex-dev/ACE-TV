@@ -29,6 +29,14 @@
     <string name="update_no_browser">没有找到浏览器，请手动下载：%1$s</string>
     <string name="about_analytics">匿名统计：%1$s</string>
     <string name="about_analytics_note">默认开启，仅上报版本、渠道、设备类型、播放场景和随机安装标识，不传片源与搜索词；可随时关闭。</string>
+    <string name="about_play_stats">播放统计浮层：%1$s</string>
+    <string name="about_hls_parallel">预取并发：%1$s</string>
+    <string name="about_device_bench">设备性能评测：点击测试</string>
+    <string name="about_device_bench_score">设备性能评测：%1$d 分 / %2$s</string>
+    <string name="about_device_bench_title">设备性能评测</string>
+    <string name="about_device_bench_running">测试中，请稍候…（约 2–8 秒）</string>
+    <string name="about_device_bench_apply">应用推荐并发 %1$d 路</string>
+    <string name="about_play_stats_note">播放时点 ⓘ 显示实时统计；长按 ⓘ 可打开播放器设置。</string>
     <string name="about_custom_source">自定义配置源</string>
     <string name="about_reset_source">恢复内置默认源</string>
     <string name="about_custom_source_hint">当前使用内置默认源；如需接入自建接口，可点击上方配置</string>

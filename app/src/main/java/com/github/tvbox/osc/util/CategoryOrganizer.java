@@ -41,9 +41,8 @@ public final class CategoryOrganizer {
 
     private static final Map<String, String> GROUP_LABELS;
     private static final Map<String, Set<String>> NAME_GROUPS;
-    private static final Set<String> HIDDEN_NAMES = names(
-            "伦理片", "伦理", "理论片", "理论", "福利", "福利片",
-            "成人", "成人片", "写真", "写真片", "三级", "三级片");
+    // 内容分级隐藏名单：已按用户要求清空（2026-12-13），分类不再被整枝隐藏
+    private static final Set<String> HIDDEN_NAMES = names();
     private static final Set<String> OTHER_NAMES = names("解说", "影视解说", "预告", "预告片", "体育", "体育赛事", "未知", "其他");
     private static final Set<String> HOME_NAMES = names("首页", "主页", "home");
     private static final Set<String> NAVIGATION_NAMES = names(

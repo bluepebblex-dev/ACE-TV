@@ -37,6 +37,8 @@ public class HawkConfig {
     public static final String PLAY_RENDER = "play_render"; //0 texture 2
     public static final String PLAY_SCALE = "play_scale";   //
     public static final String PLAY_SPEED = "play_speed";
+    public static final String PLAY_STATS_OVERLAY = "play_stats_overlay"; // 播放统计浮层(Stats for nerds)开关
+    public static final String HLS_PREFETCH_PARALLEL = "hls_prefetch_parallel"; // HLS 预取并发上限(自适应读因子激进档, 1-10, 默认6)
     public static final String PLAY_TIME_STEP = "play_time_step";
     public static final String PIC_IN_PIC = "pic_in_pic";   // true = on, false = off
     public static final String VIDEO_PURIFY = "video_purify";
@@ -65,6 +67,10 @@ public class HawkConfig {
     public static final String COMMERCIAL_REMOTE_READY = "commercial_remote_ready";
     /** 用户是否同意匿名统计。默认 false —— 未明确同意即不采集。 */
     public static final String ANALYTICS_CONSENT = "analytics_consent";
+    /** 播放中卡顿自动换源：默认开。持续缓冲且播放位置不前进超过阈值时自动切线路/站点。 */
+    public static final String STALL_FAILOVER_ENABLED = "stall_failover_enabled";
+    /** 卡顿判定阈值（秒），位置不前进且缓冲饥饿持续这么久才算真卡顿。默认 15 秒。 */
+    public static final String STALL_FAILOVER_SECONDS = "stall_failover_seconds";
 
     // Live Settings
     public static final String LIVE_CHANNEL = "last_live_channel_name";

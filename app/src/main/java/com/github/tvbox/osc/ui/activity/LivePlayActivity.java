@@ -13,6 +13,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.DecelerateInterpolator;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -24,6 +25,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.load.model.GlideUrl;
+import com.bumptech.glide.load.model.LazyHeaders;
 import com.bumptech.glide.request.RequestOptions;
 import com.chad.library.adapter.base.BaseQuickAdapter;
 import com.github.tvbox.osc.R;
@@ -118,6 +121,10 @@ public class LivePlayActivity extends BaseActivity {
     private int selectedChannelNumber = 0;
     private TextView tvSelectedChannel;
 
+    // 换台后右上角显示的绿色频道序号（5 秒自动消失）
+    private TextView tvChannelBadge;
+    private static final long CHANNEL_BADGE_DURATION_MS = 5000;
+
     // Right Channel View
     private LinearLayout tvRightSettingLayout;
     private TvRecyclerView mSettingGroupView;
@@ -164,6 +171,7 @@ public class LivePlayActivity extends BaseActivity {
     private boolean activityDestroyed = false;
     private TextView tvTime;
     private TextView tvNetSpeed;
+    private com.github.tvbox.osc.player.StatsOverlayView statsOverlay;
 
     // Seek Bar
     boolean mIsDragging;
@@ -249,6 +257,7 @@ public class LivePlayActivity extends BaseActivity {
         mVideoView = findViewById(R.id.mVideoView);
 
         tvSelectedChannel = findViewById(R.id.tv_selected_channel);
+        tvChannelBadge = findViewById(R.id.tv_channel_badge);
         tv_size = findViewById(R.id.tv_size);                 // Resolution
         tv_source = findViewById(R.id.tv_source);             // Source/Total Source
         tv_sys_time = findViewById(R.id.tv_sys_time);         // System Time
@@ -299,6 +308,7 @@ public class LivePlayActivity extends BaseActivity {
         initEpgDateView();
         initEpgListView();
         initVideoView();
+        initStatsOverlay();
         initChannelGroupView();
         initLiveChannelView();
         initSettingGroupView();
@@ -442,6 +452,7 @@ public class LivePlayActivity extends BaseActivity {
         if (selectedChannelNumber >= 1000) selectedChannelNumber = 0;
         selectedChannelNumber = selectedChannelNumber * 10 + digit;
 
+        hideChannelBadgeNow();   // 数字选台的大字与绿色序号都在右上角，避免重叠
         tvSelectedChannel.setText(Integer.toString(selectedChannelNumber));
         tvSelectedChannel.setVisibility(View.VISIBLE);
 
@@ -470,10 +481,9 @@ public class LivePlayActivity extends BaseActivity {
                             playNext();
                         break;
                     case KeyEvent.KEYCODE_DPAD_LEFT:
-                        // takagen99 : To cater for newer Android w no Menu button
-                        // playPreSource();
+                        // 直播：左右键换线路（源）；设置菜单仍可用 MENU 键打开
                         if (!isVOD) {
-                            showSettingGroup();
+                            playPreSource();
                         } else {
                             showChannelInfo();
                         }
@@ -559,6 +569,7 @@ public class LivePlayActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        if (statsOverlay != null) statsOverlay.shutdown();
         // 清掉所有待执行的换源 / 计时 / 隐藏浮层任务，并取消本页发出的网络请求
         mHandler.removeCallbacksAndMessages(null);
         OkGo.getInstance().cancelTag(this);
@@ -695,8 +706,46 @@ public class LivePlayActivity extends BaseActivity {
         mHandler.postDelayed(mUpdateLayout, 255);   // Workaround Fix : SurfaceView
     }
 
-    private final Runnable mHideChannelInfoRun = new Runnable() {
+    /** 换台后右上角闪一个绿色序号，5 秒后自动消失 */
+    private void showChannelBadge(int channelNumber) {
+        if (tvChannelBadge == null || channelNumber <= 0) return;
+        tvSelectedChannel.setVisibility(View.GONE);   // 两者同位，优先显示序号
+        tvChannelBadge.animate().cancel();
+        tvChannelBadge.setText(String.valueOf(channelNumber));
+        tvChannelBadge.setAlpha(1.0f);
+        tvChannelBadge.setVisibility(View.VISIBLE);
+        mHandler.removeCallbacks(mHideChannelBadgeRun);
+        mHandler.postDelayed(mHideChannelBadgeRun, CHANNEL_BADGE_DURATION_MS);
+    }
+
+    private void hideChannelBadgeNow() {
+        if (tvChannelBadge == null) return;
+        mHandler.removeCallbacks(mHideChannelBadgeRun);
+        tvChannelBadge.animate().cancel();
+        tvChannelBadge.setVisibility(View.GONE);
+    }
+
+    private final Runnable mHideChannelBadgeRun = new Runnable() {
         @Override
+        public void run() {
+            if (tvChannelBadge == null || tvChannelBadge.getVisibility() != View.VISIBLE) return;
+            tvChannelBadge.animate()
+                    .alpha(0.0f)
+                    .setDuration(220)
+                    .setInterpolator(new DecelerateInterpolator())
+                    .setListener(new AnimatorListenerAdapter() {
+                        @Override
+                        public void onAnimationEnd(Animator animation) {
+                            super.onAnimationEnd(animation);
+                            tvChannelBadge.setVisibility(View.GONE);
+                            tvChannelBadge.setAlpha(1.0f);
+                            tvChannelBadge.clearAnimation();
+                        }
+                    });
+        }
+    };
+
+    private final Runnable mHideChannelInfoRun = new Runnable() {        @Override
         public void run() {
             mBack.setVisibility(View.INVISIBLE);
             if (tvBottomLayout.getVisibility() == View.VISIBLE) {
@@ -868,8 +917,11 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private static String logoUrlOf(LiveChannelItem item, String[] epgInfo) {
+        // 优先用 m3u 自带的 tvg-logo（logo.catvod.com，已在 Normalizer 里去掉 HD 后缀，实测可访问）；
+        // EPG 别名表里的 logo 域名 live.fanmingming.com 现在连不上，只作兜底。
+        if (!StringUtils.isBlank(item.getLogo())) return item.getLogo();
         if (epgInfo != null && !StringUtils.isBlank(epgInfo[0])) return epgInfo[0];
-        return StringUtils.isBlank(item.getLogo()) ? null : item.getLogo();
+        return null;
     }
 
     // 获取EPG并存储 // 百川epg
@@ -877,12 +929,19 @@ public class LivePlayActivity extends BaseActivity {
 
     // Get Channel Logo
     private void getTvLogo(String channelName, String logoUrl) {
-        // takagen99 : Use Glide instead
         RequestOptions options = new RequestOptions();
         options.diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
                 .placeholder(R.drawable.img_logo_placeholder);
+        // logo.catvod.com 对非浏览器 UA 返回 403，带浏览器 UA 才给图（桌面端已验证）
+        Object source = logoUrl;
+        if (!StringUtils.isBlank(logoUrl) && logoUrl.startsWith("http")) {
+            source = new GlideUrl(logoUrl, new LazyHeaders.Builder()
+                    .addHeader("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                            + "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36")
+                    .build());
+        }
         Glide.with(App.getInstance())
-                .load(logoUrl)
+                .load(source)
                 .apply(options)
                 .into(tv_logo);
     }
@@ -971,6 +1030,7 @@ public class LivePlayActivity extends BaseActivity {
             HawkUtils.setLastLiveChannelGroup(liveChannelGroupList.get(currentChannelGroupIndex).getGroupName());
             // 换台（手动或数字选台）重新开始计数换线次数
             channelSwitcher.resetForChannel(currentLiveChannelItem.getSourceNum());
+            showChannelBadge(currentLiveChannelItem.getChannelNum());
         }
         startPlayback();
         return true;
@@ -1001,6 +1061,8 @@ public class LivePlayActivity extends BaseActivity {
                 + ", path=" + liveUri.getPath());
         playStartedAt = android.os.SystemClock.elapsedRealtime();
         playSucceeded = false;
+        // 6 并发分片预取：起播时独立拉清单 + 预取后续 6 片（点播直播统一；突破单连接限速）
+        com.github.tvbox.osc.util.stream.HlsSegmentPrefetcher.get().triggerLive(liveUrl, liveUrl, null, setPlayHeaders(liveUrl));
         mVideoView.setUrl(liveUrl, setPlayHeaders(liveUrl));
         showChannelInfo();
         mVideoView.start();
@@ -1054,6 +1116,7 @@ public class LivePlayActivity extends BaseActivity {
         ArrayList<LiveChannelItem> channels = getLiveChannels(pendingGroupIndex);
         if (pendingChannelIndex >= 0 && pendingChannelIndex < channels.size()) {
             updateChannelInfoText(channels.get(pendingChannelIndex));
+            showChannelBadge(channels.get(pendingChannelIndex).getChannelNum());
             showChannelInfo();
         }
         mHandler.removeCallbacks(mPlayPendingChannel);
@@ -1188,6 +1251,11 @@ public class LivePlayActivity extends BaseActivity {
 
     private void initVideoView() {
         controller = new LiveController(this);
+        // ⓘ 影片信息按钮：点击直接切统计浮层，并同步高亮状态
+        controller.setStatsToggleListener(new Runnable() {
+            @Override public void run() { toggleStatsOverlay(); }
+        });
+        controller.setStatsButtonState(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled());
         controller.setListener(new LiveController.LiveControlListener() {
             @Override
             public boolean singleTap(MotionEvent e) {
@@ -1242,6 +1310,8 @@ public class LivePlayActivity extends BaseActivity {
                         mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
                         channelSwitcher.onPlaying();
                         onLinePlaySuccess();
+                        // 播放器实例在 setPlayerFactory/切解码器后才创建；此时才是可靠绑定时机
+                        bindStatsCollector();
                         break;
                     case VideoView.STATE_ERROR:
                     case VideoView.STATE_PLAYBACK_COMPLETED:
@@ -1725,6 +1795,7 @@ public class LivePlayActivity extends BaseActivity {
     private static final int PREF_SHOW_SPEED = 1;
     private static final int PREF_REVERSE = 2;
     private static final int PREF_CROSS_GROUP = 3;
+    private static final int PREF_STATS = 4;
     /** 起播超过该耗时的线路在线路列表里标注「较慢」 */
     private static final long SLOW_LINE_MS = 3000;
 
@@ -1776,6 +1847,11 @@ public class LivePlayActivity extends BaseActivity {
                         select = !Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false);
                         Hawk.put(HawkConfig.LIVE_CROSS_GROUP, select);
                         break;
+                    case PREF_STATS:
+                        select = !com.github.tvbox.osc.player.PlaybackStatsCollector.enabled();
+                        com.github.tvbox.osc.player.PlaybackStatsCollector.setEnabled(select);
+                        applyStatsOverlay();
+                        break;
                     default:
                         return;
                 }
@@ -1822,9 +1898,11 @@ public class LivePlayActivity extends BaseActivity {
         if (lastChannelGroupIndex < 0 || lastChannelGroupIndex >= liveChannelGroupList.size()
                 || lastLiveChannelIndex < 0
                 || lastLiveChannelIndex >= liveChannelGroupList.get(lastChannelGroupIndex).getLiveChannels().size()) {
-            Pair<Integer, Integer> lastChannel = JavaUtil.findLiveLastChannel(liveChannelGroupList);
-            lastChannelGroupIndex = lastChannel.getFirst();
-            lastLiveChannelIndex = lastChannel.getSecond();
+            // 进入电视页固定从排序第 1 台开始播（直播源已按用户指定的频道表排序，第一条即「1 频道」），
+            // 不再恢复上次看过的频道：用户要求点「电视」就直接播 1 频道。
+            int[] first = findFirstSourceChannel();
+            lastChannelGroupIndex = first[0];
+            lastLiveChannelIndex = first[1];
         }
 
         livePlayerManager.init(mVideoView);
@@ -1835,6 +1913,29 @@ public class LivePlayActivity extends BaseActivity {
 
         liveChannelGroupAdapter.setNewData(liveChannelGroupList);
         selectChannelGroup(lastChannelGroupIndex, false, lastLiveChannelIndex);
+    }
+
+    /**
+     * 找排序最靠前的频道（m3u 源里的第一条 = 用户频道表里的 1 频道）。
+     *
+     * @return [分组下标, 组内下标]，找不到时回退到第一个分组的第一个频道
+     */
+    private int[] findFirstSourceChannel() {
+        int bestGroup = 0;
+        int bestChannel = 0;
+        int bestOrder = Integer.MAX_VALUE;
+        for (int g = 0; g < liveChannelGroupList.size(); g++) {
+            ArrayList<LiveChannelItem> items = getLiveChannels(g);
+            for (int i = 0; i < items.size(); i++) {
+                int order = items.get(i).getSourceOrder();
+                if (order < bestOrder) {
+                    bestOrder = order;
+                    bestGroup = g;
+                    bestChannel = i;
+                }
+            }
+        }
+        return new int[]{bestGroup, bestChannel};
     }
 
     private boolean isListOrSettingLayoutVisible() {
@@ -1865,7 +1966,8 @@ public class LivePlayActivity extends BaseActivity {
         }
         ArrayList<String> personalSettingItems = new ArrayList<>(Arrays.asList(
                 getString(R.string.live_pref_show_time), getString(R.string.live_pref_show_speed),
-                getString(R.string.live_pref_reverse), getString(R.string.live_pref_cross_group)));
+                getString(R.string.live_pref_reverse), getString(R.string.live_pref_cross_group),
+                getString(R.string.live_pref_show_stats)));
         ArrayList<String> exitConfirm = new ArrayList<>(Arrays.asList(getString(R.string.live_exit_confirm)));
         itemsArrayList.add(sourceItems);
         itemsArrayList.add(scaleItems);
@@ -1896,6 +1998,7 @@ public class LivePlayActivity extends BaseActivity {
         prefs.get(PREF_SHOW_SPEED).setItemSelected(Hawk.get(HawkConfig.LIVE_SHOW_NET_SPEED, false));
         prefs.get(PREF_REVERSE).setItemSelected(Hawk.get(HawkConfig.LIVE_CHANNEL_REVERSE, false));
         prefs.get(PREF_CROSS_GROUP).setItemSelected(Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false));
+        prefs.get(PREF_STATS).setItemSelected(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled());
     }
 
     /** 线路列表：显示线路名，并按本机记录标注「推荐」（首选或最快）/「较慢」 */
@@ -1950,6 +2053,57 @@ public class LivePlayActivity extends BaseActivity {
             mHandler.postDelayed(this, 1000);
         }
     };
+
+    /** 播放栏 ⓘ 按钮：一键切影片信息浮层。 */
+    private void toggleStatsOverlay() {
+        boolean on = !com.github.tvbox.osc.player.PlaybackStatsCollector.enabled();
+        com.github.tvbox.osc.util.LOG.i("Live stats toggle -> " + on);
+        com.github.tvbox.osc.player.PlaybackStatsCollector.setEnabled(on);
+        if (statsOverlay != null) statsOverlay.setEnabled(on);
+        if (on) bindStatsCollector(); // 播放中才开浮层：此刻必须立即绑定，否则永远空框
+        if (controller != null) controller.setStatsButtonState(on);
+        android.widget.Toast.makeText(this,
+                on ? R.string.play_stats_shown : R.string.play_stats_hidden,
+                android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    private void initStatsOverlay() {
+        try {
+            FrameLayout root = findViewById(R.id.live_root);
+            statsOverlay = new com.github.tvbox.osc.player.StatsOverlayView(root);
+            applyStatsOverlay();
+        } catch (Throwable t) {
+            com.github.tvbox.osc.util.LOG.e("stats overlay init failed: " + t);
+        }
+    }
+
+    private void applyStatsOverlay() {
+        if (statsOverlay == null) return;
+        statsOverlay.setEnabled(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled());
+        bindStatsCollector();
+        // 播放器在 start() 后才创建，延迟重试几次直到拿到实例
+        mHandler.postDelayed(new Runnable() {
+            int tries = 0;
+            @Override public void run() {
+                if (statsOverlay == null || ++tries > 8) return;
+                if (bindStatsCollector()) return;
+                mHandler.postDelayed(this, 500);
+            }
+        }, 300);
+    }
+
+    private boolean bindStatsCollector() {
+        try {
+            if (mVideoView != null && mVideoView.getMediaPlayer() instanceof com.github.tvbox.osc.player.EXOmPlayer) {
+                com.github.tvbox.osc.player.PlaybackStatsCollector c =
+                        ((com.github.tvbox.osc.player.EXOmPlayer) mVideoView.getMediaPlayer()).attachStats();
+                if (c != null) { statsOverlay.bind(c); return true; }
+            }
+        } catch (Throwable t) {
+            com.github.tvbox.osc.util.LOG.e("live bind stats failed: " + t);
+        }
+        return false;
+    }
 
     private void showNetSpeed() {
         mHandler.removeCallbacks(mUpdateNetSpeedRun);
@@ -2058,26 +2212,39 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private Integer[] getNextChannel(int fromGroup, int fromChannel, int direction) {
-        int[] next = LiveChannelSwitcher.nextChannel(new LiveChannelSwitcher.GroupAccess() {
-            @Override
-            public int groupCount() {
-                return liveChannelGroupList.size();
-            }
-
-            @Override
-            public int channelCount(int groupIndex) {
-                return getLiveChannels(groupIndex).size();
-            }
-
-            @Override
-            public boolean accessible(int groupIndex) {
-                return !isNeedInputPassword(groupIndex);
-            }
-        }, fromGroup, fromChannel, direction, Hawk.get(HawkConfig.LIVE_CROSS_GROUP, false));
-        if (next == null) {
-            return new Integer[]{fromGroup, fromChannel};
+        // 按频道号（手写清单顺序）换台，与桌面端一致：当前频道号 ±1，在所有分组里找该号的频道。
+        // 之前用 LiveChannelSwitcher.nextChannel 按分组下标走，分组被 STANDARD_GROUPS 重排过，
+        // 顺序和清单号对不上（新闻综合按↓会跳到都市频道而不是东方卫视）。
+        LiveChannelItem cur = currentLiveChannelItem;
+        if (cur == null && fromGroup >= 0 && fromGroup < liveChannelGroupList.size()) {
+            List<LiveChannelItem> cs = getLiveChannels(fromGroup);
+            if (fromChannel >= 0 && fromChannel < cs.size()) cur = cs.get(fromChannel);
         }
-        return new Integer[]{next[0], next[1]};
+        if (cur == null) return new Integer[]{fromGroup, fromChannel};
+
+        int step = direction >= 0 ? 1 : -1;
+        int curNum = cur.getChannelNum();
+        int maxNum = 0;
+        for (int g = 0; g < liveChannelGroupList.size(); g++) {
+            for (LiveChannelItem it : getLiveChannels(g)) {
+                if (it.getChannelNum() > maxNum) maxNum = it.getChannelNum();
+            }
+        }
+        if (maxNum <= 0) return new Integer[]{fromGroup, fromChannel};
+
+        for (int d = 1; d <= maxNum; d++) {
+            int targetNum = ((curNum - 1 + step * d) % maxNum + maxNum) % maxNum + 1;
+            for (int g = 0; g < liveChannelGroupList.size(); g++) {
+                if (isNeedInputPassword(g)) continue;
+                List<LiveChannelItem> items = getLiveChannels(g);
+                for (int i = 0; i < items.size(); i++) {
+                    if (items.get(i).getChannelNum() == targetNum) {
+                        return new Integer[]{g, i};
+                    }
+                }
+            }
+        }
+        return new Integer[]{fromGroup, fromChannel};
     }
 
     private boolean isCurrentLiveChannelValid() {

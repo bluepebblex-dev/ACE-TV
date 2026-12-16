@@ -23,4 +23,9 @@ public class VideoView extends BaseVideoView<AbstractPlayer> {
     public VideoView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
     }
+
+    /** 统计浮层取数：暴露底层播放器（与 MyVideoView.getMediaPlayer 一致）。 */
+    public AbstractPlayer getMediaPlayer() {
+        return mMediaPlayer;
+    }
 }
