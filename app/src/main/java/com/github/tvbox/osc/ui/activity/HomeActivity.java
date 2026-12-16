@@ -39,6 +39,7 @@ import com.github.tvbox.osc.ui.tv.AmbientBackdrop;
 import com.github.tvbox.osc.ui.tv.PosterFocusController;
 import com.github.tvbox.osc.ui.tv.widget.FocusRingView;
 import com.github.tvbox.osc.ui.tv.Motion;
+import com.github.tvbox.osc.BuildConfig;
 import com.github.tvbox.osc.R;
 import com.github.tvbox.osc.api.ApiConfig;
 import com.github.tvbox.osc.base.App;
@@ -180,6 +181,7 @@ public class HomeActivity extends BaseActivity {
         this.topLayout = findViewById(R.id.topLayout);
         this.topScrim = findViewById(R.id.topScrim);
         this.tvName = findViewById(R.id.tvName);
+        ((TextView) findViewById(R.id.tvBrandVersion)).setText("v" + BuildConfig.VERSION_NAME);
         this.tvWifi = findViewById(R.id.tvWifi);
         this.tvFind = findViewById(R.id.tvFind);
         this.tvStyle = findViewById(R.id.tvStyle);
@@ -197,9 +199,9 @@ public class HomeActivity extends BaseActivity {
         this.posterFocus.attach();
         this.sortAdapter = new SortAdapter();
         this.mGridView.setLayoutManager(new V7LinearLayoutManager(this.mContext, 0, false));
-        // 分类标签相对整屏居中：右侧补一块与左侧标志区（标志 + 字标胶囊）等宽的留白
-        View brandEntry = findViewById(R.id.brandEntry);
-        brandEntry.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+        // 分类标签相对整屏居中：右侧补一块与左侧标志区（标志 + 字标胶囊 + 版本号）等宽的留白
+        View brandWrap = findViewById(R.id.brandWrap);
+        brandWrap.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             View balance = findViewById(R.id.topBarBalance);
             ViewGroup bar = (ViewGroup) v.getParent();
             ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
@@ -210,6 +212,7 @@ public class HomeActivity extends BaseActivity {
                 balance.post(() -> balance.setLayoutParams(lp));
             }
         });
+        View brandEntry = findViewById(R.id.brandEntry);
         brandEntry.setOnFocusChangeListener((v, hasFocus) -> {
             if (hasFocus) Motion.focus(v, Motion.SCALE_TAB);
             else Motion.unfocus(v);

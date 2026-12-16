@@ -82,6 +82,8 @@
     <dimen name="st_text_tab">20mm</dimen>
     <dimen name="st_text_body">18mm</dimen>
     <dimen name="st_text_caption">14mm</dimen>
+    <!-- 首页左上角 logo 下方版本号 -->
+    <dimen name="st_text_version">13mm</dimen>
     <!-- 间距 -->
     <dimen name="st_page_gutter">56mm</dimen>
     <dimen name="st_card_gap">22mm</dimen>
@@ -123,7 +125,7 @@
     <!-- 首页左侧导航栏、顶栏与首屏 Hero（首页二次重构）；手机端放大值见 values-finger -->
     <dimen name="st_text_logo">22mm</dimen>
     <dimen name="st_logo_mark_size">26mm</dimen>
-    <dimen name="st_top_bar_height">50mm</dimen>
+    <dimen name="st_top_bar_height">60mm</dimen>
     <dimen name="st_rail_width">92mm</dimen>
     <dimen name="st_rail_item_size">68mm</dimen>
     <dimen name="st_rail_icon">28mm</dimen>
@@ -131,7 +133,7 @@
     <dimen name="st_hero_poster_width">300mm</dimen>
     <dimen name="st_hero_poster_height">430mm</dimen>
     <!-- 顶栏占用的高度（marginTop + st_top_bar_height），全屏内容在这里让出顶栏 -->
-    <dimen name="st_top_bar_offset">70mm</dimen>
+    <dimen name="st_top_bar_offset">80mm</dimen>
     <dimen name="st_top_scrim_height">140mm</dimen>
     <!-- 导航栏条目在导航栏内的左右留白，Logo 用它与条目左对齐 -->
     <dimen name="st_rail_inset">12mm</dimen>

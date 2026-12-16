@@ -10,6 +10,7 @@
     <dimen name="st_text_tab">27mm</dimen>
     <dimen name="st_text_body">24mm</dimen>
     <dimen name="st_text_caption">19mm</dimen>
+    <dimen name="st_text_version">17mm</dimen>
     <dimen name="st_text_detail_title">56mm</dimen>
     <dimen name="st_text_detail_meta">22mm</dimen>
     <dimen name="st_text_logo">28mm</dimen>
@@ -28,8 +29,8 @@
     <dimen name="st_rail_icon">36mm</dimen>
     <dimen name="st_icon_button_size">52mm</dimen>
     <dimen name="st_hero_text_max_width">720mm</dimen>
-    <dimen name="st_top_bar_height">64mm</dimen>
-    <dimen name="st_top_bar_offset">84mm</dimen>
+    <dimen name="st_top_bar_height">76mm</dimen>
+    <dimen name="st_top_bar_offset">96mm</dimen>
     <dimen name="st_top_scrim_height">160mm</dimen>
     <dimen name="st_rail_inset">14mm</dimen>
 </resources>

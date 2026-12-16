@@ -208,52 +208,73 @@
         app:layout_constraintRight_toRightOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- 应用内小标志与字标合并为一体聚焦胶囊，点击打开关于页，长按清缓存刷新 -->
+        <!-- 应用内小标志与字标合并为一体聚焦胶囊，点击打开关于页，长按清缓存刷新；下方显示版本号 -->
         <LinearLayout
-            android:id="@+id/brandEntry"
+            android:id="@+id/brandWrap"
             android:layout_width="wrap_content"
-            android:layout_height="@dimen/st_pill_height"
+            android:layout_height="wrap_content"
             android:layout_marginEnd="@dimen/vs_20"
             android:layout_marginRight="@dimen/vs_20"
-            android:background="@drawable/st_brand_pill"
-            android:clickable="true"
-            android:focusable="true"
-            android:focusableInTouchMode="false"
-            android:gravity="center_vertical"
-            android:nextFocusDown="@id/mViewPager"
-            android:nextFocusRight="@id/mGridViewCategory"
-            android:orientation="horizontal"
-            android:paddingLeft="@dimen/vs_10"
-            android:paddingRight="@dimen/vs_14">
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-            <ImageView
-                android:id="@+id/stLogoMark"
+            <LinearLayout
+                android:id="@+id/brandEntry"
                 android:layout_width="wrap_content"
-                android:layout_height="@dimen/st_logo_mark_size"
-                android:layout_gravity="center_vertical"
-                android:layout_marginEnd="@dimen/vs_8"
-                android:layout_marginRight="@dimen/vs_8"
-                android:adjustViewBounds="true"
-                android:duplicateParentState="true"
-                android:focusable="false"
-                android:importantForAccessibility="no"
-                app:srcCompat="@drawable/st_logo_mark" />
+                android:layout_height="@dimen/st_pill_height"
+                android:background="@drawable/st_brand_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:gravity="center_vertical"
+                android:nextFocusDown="@id/mViewPager"
+                android:nextFocusRight="@id/mGridViewCategory"
+                android:orientation="horizontal"
+                android:paddingLeft="@dimen/vs_10"
+                android:paddingRight="@dimen/vs_14">
+
+                <ImageView
+                    android:id="@+id/stLogoMark"
+                    android:layout_width="wrap_content"
+                    android:layout_height="@dimen/st_logo_mark_size"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginEnd="@dimen/vs_8"
+                    android:layout_marginRight="@dimen/vs_8"
+                    android:adjustViewBounds="true"
+                    android:duplicateParentState="true"
+                    android:focusable="false"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/st_logo_mark" />
+
+                <TextView
+                    android:id="@+id/tvName"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:duplicateParentState="true"
+                    android:ellipsize="marquee"
+                    android:focusable="false"
+                    android:gravity="left|center_vertical"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:text="@string/app_name"
+                    android:textAlignment="gravity"
+                    android:textColor="@color/st_text_primary"
+                    android:textSize="@dimen/st_text_logo"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/tvName"
+                android:id="@+id/tvBrandVersion"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:duplicateParentState="true"
-                android:ellipsize="marquee"
-                android:focusable="false"
-                android:gravity="left|center_vertical"
+                android:layout_marginTop="@dimen/vs_2"
                 android:includeFontPadding="false"
                 android:singleLine="true"
-                android:text="@string/app_name"
-                android:textAlignment="gravity"
                 android:textColor="@color/st_text_primary"
-                android:textSize="@dimen/st_text_logo"
-                android:textStyle="bold" />
+                android:textSize="@dimen/st_text_version"
+                tools:text="v1.0.67" />
         </LinearLayout>
 
         <!-- 分类标签居中：两侧等权留白；topBarBalance 在代码里设成左侧标志区的宽度，使标签相对整屏居中 -->
