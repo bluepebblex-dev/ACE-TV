@@ -117,3 +117,11 @@ app/src/main/res/raw/        内置配置与直播源
 ## 变更记录
 
 见 `CHANGELOG.md`。贡献指南见 `CONTRIBUTING.md`。
+
+---
+
+<div align="center">
+
+**powered by ACE ♥️ & Polaris ✨**
+
+</div>
