@@ -315,6 +315,22 @@
         "Connection": "close"
       },
       "ext": "https://api.guangsuapi.com"
+    },
+    {
+      "key": "nfzy",
+      "name": "奈飞影视",
+      "type": 1,
+      "api": "https://api.wsyzy.net/api.php/provide/vod",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 1,
+      "changeable": 1,
+      "header": {
+        "User-Agent": "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36",
+        "Connection": "close"
+      },
+      "ext": "https://api.wsyzy.net",
+      "categories": ["Netflix电影", "Netflix自制剧"]
     }
   ],
   "lives": [],
