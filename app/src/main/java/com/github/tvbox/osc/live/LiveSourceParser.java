@@ -33,6 +33,10 @@ public final class LiveSourceParser {
         public String catchup;
         public String catchupSource;
         public String userAgent;
+        /** 播放需要的 Referer（iptv-org 里部分频道防盗链用） */
+        public String httpReferrer;
+        /** 为 true 时保留原始 group-title（国家分组源用，不并入标准分组） */
+        public boolean preserveGroup;
         /** 分组密码：只有配置自带的直播源才会设置，内置源始终为空 */
         public String password = "";
 
@@ -95,8 +99,12 @@ public final class LiveSourceParser {
                     if (upper.startsWith("#EXTVLCOPT:")) {
                         String opt = line.substring("#EXTVLCOPT:".length()).trim();
                         int eq = opt.indexOf('=');
-                        if (eq > 0 && opt.substring(0, eq).trim().equalsIgnoreCase("http-user-agent")) {
-                            pending.userAgent = opt.substring(eq + 1).trim();
+                        String key = eq > 0 ? opt.substring(0, eq).trim() : "";
+                        String value = eq > 0 ? opt.substring(eq + 1).trim() : "";
+                        if (key.equalsIgnoreCase("http-user-agent")) {
+                            pending.userAgent = value;
+                        } else if (key.equalsIgnoreCase("http-referrer") || key.equalsIgnoreCase("referrer")) {
+                            pending.httpReferrer = value;
                         }
                     } else if (upper.startsWith("#EXTGRP:")) {
                         pendingGroup = line.substring("#EXTGRP:".length()).trim();
@@ -150,6 +158,10 @@ public final class LiveSourceParser {
                 case "user-agent":
                 case "http-user-agent":
                     entry.userAgent = value;
+                    break;
+                case "http-referrer":
+                case "referrer":
+                    entry.httpReferrer = value;
                     break;
                 default:
                     break;

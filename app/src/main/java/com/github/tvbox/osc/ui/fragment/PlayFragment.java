@@ -1059,8 +1059,9 @@ public class PlayFragment extends BaseLazyFragment {
                         } else {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, -1, true);
                         }
-                        mVideoView.setProgressKey(progressKey);
-                        // 6 并发分片预取：m3u8 点播起播时独立拉清单 + 预取后续 6 片（突破单连接限速）
+                                        applyPendingResumePosition(); // 卡顿换源：写新 key 的续播点，BaseVideoView 起播时自动 seek
+                                        mVideoView.setProgressKey(progressKey);
+                                        // 6 并发分片预取：m3u8 点播起播时独立拉清单 + 预取后续 6 片（突破单连接限速）
                         if (url.contains("m3u8") && !url.contains("127.0.0.1") && !url.contains("/dash/")) {
                             com.github.tvbox.osc.util.stream.HlsSegmentPrefetcher.get().triggerVod(url, url, null, headers);
                         }
@@ -1785,9 +1786,10 @@ public class PlayFragment extends BaseLazyFragment {
                 },
                 stalledMs -> {
                     // 卡顿确认：记失败（接入 SiteQualityStore 熔断/冷却），再走现有换线/换源链
-                    com.github.tvbox.osc.util.LOG.i("StallWatchdog: 卡顿 " + stalledMs + "ms，自动换线/换源");
-                    if (stallWatchdog != null) stallWatchdog.restAfterFailover();
-                    recordFailure();
+                                    com.github.tvbox.osc.util.LOG.i("StallWatchdog: 卡顿 " + stalledMs + "ms，自动换线/换源");
+                                    markStallResumePosition(); // 换源后从这里续播，不从头
+                                    if (stallWatchdog != null) stallWatchdog.restAfterFailover();
+                                    recordFailure();
                     showSwitchToast("检测到持续卡顿，正在自动切换线路");
                     // 卡顿是源站拉流慢，重试同一地址无意义：直接跳过同址重试进入换线/换源
                     autoRetryCount = 1;
@@ -2225,6 +2227,38 @@ public class PlayFragment extends BaseLazyFragment {
     private String playSubtitle;
     private String subtitleCacheKey;
     private String progressKey;
+
+    /**
+     * 卡顿自动换线/换源时记住卡顿处的位置，换源后从该处续播（而不是从头）。
+     * 只由 StallWatchdog 的卡顿回调设置；正常切集/手动换源不设置，保持原行为。
+     * 在 startPlayUrl() 里写入「新的」progressKey 缓存后即清零——写早了会被
+     * mObserverPlayResult 用服务端 proKey 覆盖 progressKey，导致写到旧 key 上读不到。
+     */
+    private long pendingResumePositionMs = -1;
+
+    /** 记录卡顿位置；只在点播、位置有效时生效。 */
+    private void markStallResumePosition() {
+        try {
+            long pos = mVideoView == null ? -1 : mVideoView.getCurrentPosition();
+            pendingResumePositionMs = (pos > 500 && pos < 24 * 60 * 60 * 1000L) ? pos : -1;
+        } catch (Throwable ignored) {
+            pendingResumePositionMs = -1;
+        }
+    }
+
+    /** 换源后把卡顿位置写进新 key 的进度缓存，让现有 seek 链路自动续播；用完即清。 */
+    private void applyPendingResumePosition() {
+        long pos = pendingResumePositionMs;
+        pendingResumePositionMs = -1;
+        if (pos <= 0 || progressKey == null || progressKey.isEmpty()) return;
+        try {
+            String newKey = MD5.string2MD5(progressKey);
+            long old = CacheManager.getCache(newKey) == null ? 0 : (long) CacheManager.getCache(newKey);
+            // 只前进不后退：新源自带更靠后的进度时不要覆盖；同时避免旧 site 残留进度把它拉回去
+            if (pos > old) CacheManager.save(newKey, pos);
+        } catch (Throwable ignored) {
+        }
+    }
     private String parseFlag;
     private String webUrl;
     private String webUserAgent;

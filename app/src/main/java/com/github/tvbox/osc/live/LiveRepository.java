@@ -176,6 +176,8 @@ public final class LiveRepository {
             appendEntries(entries, "iptv_cn", readRaw(R.raw.iptv_cn), false);
             // 国际频道源（各国际广播机构官方公开流，组-title=国际）；放在国内源之后，国内编号不变
             appendEntries(entries, "intl", readRaw(R.raw.intl), false);
+            // 海外精选源（iptv-org 验活固化，group-title 是国家名，原样保留为独立分组）
+            appendEntries(entries, "overseas", readRaw(R.raw.overseas), false, true);
             appendEntries(entries, "remote", readRemoteLive(), false);
             appendEntries(entries, "verified", readRaw(R.raw.verified_live_fallback), false);
             appendEntries(entries, "curated", readRaw(R.raw.live_curated), false);
@@ -208,11 +210,16 @@ public final class LiveRepository {
     }
 
     private void appendEntries(List<LiveSourceParser.Entry> target, String sourceName, String content, boolean allowPassword) {
+        appendEntries(target, sourceName, content, allowPassword, false);
+    }
+
+    private void appendEntries(List<LiveSourceParser.Entry> target, String sourceName, String content, boolean allowPassword, boolean preserveGroup) {
         if (content == null || content.isEmpty()) return;
         int before = target.size();
         for (LiveSourceParser.Entry entry : LiveSourceParser.parse(content)) {
             if (isRevokedUrl(entry.url)) continue;
             if (allowPassword) splitGroupPassword(entry);
+            if (preserveGroup) entry.preserveGroup = true;
             target.add(entry);
         }
         LOG.i("Live source " + sourceName + ": entries=" + (target.size() - before));

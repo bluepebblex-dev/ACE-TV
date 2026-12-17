@@ -121,6 +121,8 @@ public class LiveChannelItem {
     private int sourceOrder = Integer.MAX_VALUE;
     /** 与 channelUrls 一一对应的线路 User-Agent，没有时为 null */
     private ArrayList<String> lineUserAgents = new ArrayList<>();
+    /** 与 channelUrls 一一对应的线路 Referer，没有时为 null */
+    private ArrayList<String> lineReferrers = new ArrayList<>();
 
     public String getChannelKey() {
         return channelKey == null || channelKey.isEmpty() ? channelName : channelKey;
@@ -198,5 +200,19 @@ public class LiveChannelItem {
     public String getLineUserAgent() {
         if (lineUserAgents == null || sourceIndex < 0 || sourceIndex >= lineUserAgents.size()) return null;
         return lineUserAgents.get(sourceIndex);
+    }
+
+    public ArrayList<String> getLineReferrers() {
+        return lineReferrers;
+    }
+
+    public void setLineReferrers(ArrayList<String> lineReferrers) {
+        this.lineReferrers = lineReferrers == null ? new ArrayList<String>() : lineReferrers;
+    }
+
+    /** 当前线路的 Referer；未指定时返回 null */
+    public String getLineReferrer() {
+        if (lineReferrers == null || sourceIndex < 0 || sourceIndex >= lineReferrers.size()) return null;
+        return lineReferrers.get(sourceIndex);
     }
 }

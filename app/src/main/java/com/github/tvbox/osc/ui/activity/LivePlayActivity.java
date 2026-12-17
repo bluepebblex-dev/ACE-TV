@@ -224,8 +224,13 @@ public class LivePlayActivity extends BaseActivity {
         // 直播源会拉流失败且无任何提示。现在只在没有任何 UA 时兜底。
         // m3u 为该线路指定了 User-Agent（user-agent 属性 / #EXTVLCOPT）时优先使用
         String lineUa = currentLiveChannelItem == null ? null : currentLiveChannelItem.getLineUserAgent();
-        if (!StringUtils.isBlank(lineUa) && url != null && url.equals(currentLiveChannelItem.getUrl())) {
+        String lineRef = currentLiveChannelItem == null ? null : currentLiveChannelItem.getLineReferrer();
+        boolean sameLine = currentLiveChannelItem != null && url != null && url.equals(currentLiveChannelItem.getUrl());
+        if (sameLine && !StringUtils.isBlank(lineUa)) {
             header.put("User-Agent", lineUa);
+        }
+        if (sameLine && !StringUtils.isBlank(lineRef)) {
+            header.put("Referer", lineRef);
         }
         if (!header.containsKey("User-Agent")) {
             header.put("User-Agent", App.DEFAULT_HTTP_UA);

@@ -208,6 +208,9 @@ public final class PlaybackStatsCollector {
         int rate = pf.hitRatePercent();
         b.append(String.format(Locale.ROOT, "预取命中   %s (%d 次)\n",
                 rate < 0 ? "—" : rate + "%", pf.hitCount()));
+        int liveRate = pf.liveHitRatePercent();
+        b.append(String.format(Locale.ROOT, "直播命中   %s (%d 次)\n",
+                liveRate < 0 ? "—" : liveRate + "%", pf.liveHitCount()));
         b.append("缓存字节   " + pf.cacheSize() / 1024 + " KB\n");
         b.append("水位档位   " + tierName(pf.currentTier()) + "\n");
 

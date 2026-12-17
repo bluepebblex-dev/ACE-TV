@@ -132,6 +132,29 @@
                     android:textSize="@dimen/ts_22"
                     android:textStyle="bold" />
 
+                <!-- ⓘ：影片信息（播放统计浮层）开关。
+                     放在播放中显示的主顶栏（top_container_hide）里，
+                     之前误放在暂停容器内，播放中呼出控制栏看不到。 -->
+                <LinearLayout
+                    android:id="@+id/play_stats"
+                    android:layout_width="@dimen/vs_50"
+                    android:layout_height="@dimen/vs_50"
+                    android:layout_gravity="center"
+                    android:layout_marginEnd="@dimen/vs_10"
+                    android:layout_marginRight="@dimen/vs_10"
+                    android:background="@drawable/button_dialog_vod"
+                    android:contentDescription="@string/play_stats_button_cd"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="@dimen/vs_35"
+                        android:layout_height="@dimen/vs_35"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_info_circle" />
+                </LinearLayout>
+
                 <TextView
                     android:id="@+id/tv_MPBS_top_hide"
                     android:layout_width="match_parent"
@@ -336,26 +359,6 @@
                     android:textStyle="bold"
                     android:visibility="visible" />
 
-                <!-- ⓘ：影片信息（播放统计浮层）开关 -->
-                <LinearLayout
-                    android:id="@+id/play_stats"
-                    android:layout_width="@dimen/vs_50"
-                    android:layout_height="@dimen/vs_50"
-                    android:layout_gravity="center"
-                    android:layout_marginEnd="@dimen/vs_10"
-                    android:layout_marginRight="@dimen/vs_10"
-                    android:background="@drawable/button_dialog_vod"
-                    android:contentDescription="@string/play_stats_button_cd"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="@dimen/vs_35"
-                        android:layout_height="@dimen/vs_35"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_info_circle" />
-                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>

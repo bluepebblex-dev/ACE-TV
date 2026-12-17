@@ -61,9 +61,15 @@ public class App extends MultiDexApplication {
     public static final String DEFAULT_HTTP_UA = "okHttp/Mod-1.5.0.0";
     private static final String DEFAULT_HOME_SOURCE_KEY = "";
     private static final int DEFAULT_VOD_PLAYER_TYPE = 2; // Exo
-    private static final int DEFAULT_LIVE_PLAYER_TYPE = 0; // System
+    /**
+     * 直播默认 Exo：与点播一致，且只有 Exo 路径挂了 6 并发 HLS 分片预取
+     * （PrefetchHlsDataSource），海外高延迟源的首帧和卡顿表现更好。
+     * 不兼容的设备可在直播播放设置里手动切回系统解码。
+     */
+    private static final int DEFAULT_LIVE_PLAYER_TYPE = 2; // Exo
     private static final String PLAYER_DEFAULT_SYSTEM_MIGRATED = "player_default_system_migrated";
     private static final String VOD_DEFAULT_EXO_MIGRATED = "vod_default_exo_migrated";
+    private static final String LIVE_DEFAULT_EXO_MIGRATED = "live_default_exo_migrated";
     private static final String REVOKED_LIVE_CACHE_PURGED = "revoked_live_cache_purged";
     private static final String UNAVAILABLE_PLAYER_MIGRATED = "unavailable_player_migrated";
     private static final String SIMPLIFIED_SETTINGS_MIGRATED = "simplified_settings_v3_migrated";
@@ -194,6 +200,13 @@ public class App extends MultiDexApplication {
             if (hadPlayType && oldPlayType == 2) oldPlayType = DEFAULT_LIVE_PLAYER_TYPE;
             if (hadLivePlayType && oldLivePlayType == 2) oldLivePlayType = DEFAULT_LIVE_PLAYER_TYPE;
             Hawk.put(PLAYER_DEFAULT_SYSTEM_MIGRATED, true);
+        }
+        // 直播默认由 System 提升到 Exo（仅 Exo 路径挂了 HLS 分片预取）。
+        // 照抄点播 VOD_DEFAULT_EXO 的做法：未设置或仍停留在旧默认(0)的用户升 Exo，
+        // 已明确选过其它解码的用户不动；播放设置里可随时切回系统。
+        if (!Hawk.get(LIVE_DEFAULT_EXO_MIGRATED, false)) {
+            if (!hadLivePlayType || oldLivePlayType == 0) oldLivePlayType = DEFAULT_LIVE_PLAYER_TYPE;
+            Hawk.put(LIVE_DEFAULT_EXO_MIGRATED, true);
         }
         if (!Hawk.get(VOD_DEFAULT_EXO_MIGRATED, false)) {
             if (!hadPlayType || oldPlayType == DEFAULT_LIVE_PLAYER_TYPE) {

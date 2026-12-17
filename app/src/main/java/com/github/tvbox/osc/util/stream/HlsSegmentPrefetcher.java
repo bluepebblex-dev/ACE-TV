@@ -87,6 +87,9 @@ public final class HlsSegmentPrefetcher {
     // ── 统计浮层取数（旁路,不影响预取逻辑）──
     private final java.util.concurrent.atomic.AtomicLong statHits = new java.util.concurrent.atomic.AtomicLong();
     private final java.util.concurrent.atomic.AtomicLong statMisses = new java.util.concurrent.atomic.AtomicLong();
+    /** 直播流独立命中率（liveFlows 中的流）。点播/直播混在一个总数里看不出直播预取是否真正生效。 */
+    private final java.util.concurrent.atomic.AtomicLong statLiveHits = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.concurrent.atomic.AtomicLong statLiveMisses = new java.util.concurrent.atomic.AtomicLong();
     private volatile String statLastFlowKey = "-";
     private volatile int statLastGeneration = 0;
 
@@ -199,18 +202,20 @@ public final class HlsSegmentPrefetcher {
             }
         }
         boolean hit = data != null && seq >= 0;
+        boolean live = flowKey != null && liveFlows.contains(flowKey);
         if (hit) {
             statHits.incrementAndGet();
+            if (live) statLiveHits.incrementAndGet();
             statLastFlowKey = flowKey;
             statLastGeneration = seqGen.get() > 0 ? (int) (seqGen.get() % 10000) : gen.size();
         } else {
             // 缓存未命中 / 旧代 URL 都算真实 miss，必须计入分母（修复历史虚高 100%）。
             statMisses.incrementAndGet();
+            if (live) statLiveMisses.incrementAndGet();
         }
         // 点播滚动预取：播放器推进到第 seq 片 → 异步补后续 TAIL 片。
         // 点播清单静态、全量 URL 已在 generations 里，不必重拉清单；
         // 直播走 refreshOnTail 重拉滚动清单（新 URL 不在旧代），两套机制隔离，避免打架。
-        boolean live = liveFlows.contains(flowKey);
         if (seq >= 0 && gen != null && flowKey != null) {
             int from = rollFrom(seq, live, gen.size());
             if (from >= 0) submitSeqRange(flowKey, gen, from, PREFETCH_TAIL);
@@ -433,6 +438,13 @@ public final class HlsSegmentPrefetcher {
         return total == 0 ? -1 : (int) (h * 100 / total);
     }
     public long hitCount() { return statHits.get(); }
+    /** 统计浮层：直播流独立预取命中率（0~100，-1 表示直播流尚无分片请求）。 */
+    public int liveHitRatePercent() {
+        long h = statLiveHits.get(), m = statLiveMisses.get();
+        long total = h + m;
+        return total == 0 ? -1 : (int) (h * 100 / total);
+    }
+    public long liveHitCount() { return statLiveHits.get(); }
     public String lastFlowKey() { return statLastFlowKey; }
     public int lastGeneration() { return statLastGeneration; }
     /** 当前缓存水位档位：0=饥饿 1=稳态 2=饱满（供浮层显示；自适应读因子接入后复用同档位）。 */

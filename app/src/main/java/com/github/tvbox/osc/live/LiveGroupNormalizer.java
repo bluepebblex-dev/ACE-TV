@@ -118,8 +118,8 @@ public final class LiveGroupNormalizer {
                 if (isBlank(channelName.display)) continue;
                 String groupName;
                 String password = entry.password == null ? "" : entry.password;
-                if (!password.isEmpty()) {
-                    // 带密码的分组（仅配置自带源）独立保留，不并入标准分组
+                if (!password.isEmpty() || entry.preserveGroup) {
+                    // 带密码的分组、或国家分组源：原始 group-title 独立保留，不并入标准分组
                     groupName = cleanGroupName(entry.group);
                 } else {
                     groupName = standardGroupOf(entry.group);
@@ -183,14 +183,17 @@ public final class LiveGroupNormalizer {
                 ArrayList<String> newUrls = new ArrayList<>();
                 ArrayList<String> newNames = new ArrayList<>();
                 ArrayList<String> newUas = new ArrayList<>();
+                ArrayList<String> newRefs = new ArrayList<>();
                 for (int index : order) {
                     newUrls.add(urls.get(index));
                     newNames.add(item.getChannelSourceNames().get(index));
                     newUas.add(index < item.getLineUserAgents().size() ? item.getLineUserAgents().get(index) : null);
+                    newRefs.add(index < item.getLineReferrers().size() ? item.getLineReferrers().get(index) : null);
                 }
                 item.setChannelUrls(newUrls);
                 item.setChannelSourceNames(newNames);
                 item.setLineUserAgents(newUas);
+                item.setLineReferrers(newRefs);
                 item.setSourceIndex(0);
             }
         }
@@ -482,6 +485,7 @@ public final class LiveGroupNormalizer {
         final ArrayList<String> urls = new ArrayList<>();
         final ArrayList<String> lineNames = new ArrayList<>();
         final ArrayList<String> userAgents = new ArrayList<>();
+        final ArrayList<String> httpReferrers = new ArrayList<>();
         String tvgName;
         String tvgId;
         String logo;
@@ -512,6 +516,7 @@ public final class LiveGroupNormalizer {
             urls.add(entry.url);
             lineNames.add(entry.lineName);
             userAgents.add(entry.userAgent);
+            httpReferrers.add(entry.httpReferrer);
         }
 
         LiveChannelItem toItem(String defaultLineName) {
@@ -534,6 +539,7 @@ public final class LiveGroupNormalizer {
             item.setChannelUrls(new ArrayList<>(urls));
             item.setChannelSourceNames(names);
             item.setLineUserAgents(new ArrayList<>(userAgents));
+            item.setLineReferrers(new ArrayList<>(httpReferrers));
             item.setSourceIndex(0);
             return item;
         }

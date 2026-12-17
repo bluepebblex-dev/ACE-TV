@@ -321,6 +321,35 @@ public class LiveGroupNormalizerTest {
         }
     }
 
+    @Test
+    public void preserveGroupKeepsCountryNames() throws Exception {
+        List<LiveSourceParser.Entry> entries = new ArrayList<>();
+        LiveSourceParser.Entry us = entry("美国", "CNN US·新闻财经", "https://example.com/us.m3u8");
+        us.preserveGroup = true;
+        LiveSourceParser.Entry jp = entry("日本", "NHK·综合", "https://example.com/jp.m3u8");
+        jp.preserveGroup = true;
+        entries.add(us);
+        entries.add(jp);
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(entries, "线路%d", null);
+        assertNotNull("国家组『美国』应保留", group(groups, "美国"));
+        assertNotNull("国家组『日本』应保留", group(groups, "日本"));
+    }
+
+    @Test
+    public void overseasSourceGroupsByCountryAndExcludesMainland() throws Exception {
+        List<LiveSourceParser.Entry> entries = LiveSourceParser.parse(readRaw("overseas.m3u"));
+        for (LiveSourceParser.Entry e : entries) e.preserveGroup = true;
+        List<LiveChannelGroup> groups = LiveGroupNormalizer.normalize(entries, "线路%d", null);
+
+        assertTrue("应有多个国家组", groups.size() >= 20);
+        assertNotNull("应有美国组", group(groups, "美国"));
+        assertNotNull("应有中国香港组(规范名称)", group(groups, "中国香港"));
+        assertNull("不应有裸『中国』组(内地频道已排除)", group(groups, "中国"));
+        int total = 0;
+        for (LiveChannelGroup g : groups) total += g.getLiveChannels().size();
+        assertTrue("频道总数应达 300+", total >= 300);
+    }
+
     private static int channelNum(List<LiveChannelGroup> groups, String name) {
         for (LiveChannelGroup g : groups) {
             for (LiveChannelItem it : g.getLiveChannels()) {
