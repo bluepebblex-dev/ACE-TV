@@ -22,7 +22,7 @@ import java.io.IOException;
  * @since 2020/5/15
  */
 public class AppDataManager {
-    private static final int DB_FILE_VERSION = 3;
+    private static final int DB_FILE_VERSION = 4;
     private static final String DB_NAME = "tvbox";
     private static volatile AppDataManager manager;
     private static AppDataBase dbInstance;
@@ -75,6 +75,26 @@ public class AppDataManager {
             }
         }
     };
+    /**
+     * v3 → v4：新增 sourceState 表（点播源运行时状态：验源结果 / 备用源顶替 / 回滚基准）。
+     * 必须与 SourceState Entity 的列完全一致，否则 Room 升级校验失败。
+     */
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            try {
+                database.execSQL("CREATE TABLE IF NOT EXISTS `sourceState` (" +
+                        "`siteKey` TEXT NOT NULL, `name` TEXT, `api` TEXT, `domain` TEXT, " +
+                        "`enabled` INTEGER NOT NULL, `origin` TEXT, `lastCheck` INTEGER NOT NULL, " +
+                        "`lastOk` INTEGER NOT NULL, `latencyMs` INTEGER NOT NULL, " +
+                        "`vodCount` INTEGER NOT NULL, `failStreak` INTEGER NOT NULL, " +
+                        "`ts` INTEGER NOT NULL, PRIMARY KEY(`siteKey`))");
+            } catch (SQLiteException e) {
+                e.printStackTrace();
+            }
+        }
+    };
+
     static String dbPath() {
         return DB_NAME + ".v" + DB_FILE_VERSION + ".db";
     }
@@ -88,6 +108,7 @@ public class AppDataManager {
                     .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
                     .addMigrations(MIGRATION_1_2)
                     .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_3_4)
                     .addCallback(new RoomDatabase.Callback() {
                         @Override
                         public void onCreate(@NonNull SupportSQLiteDatabase db) {

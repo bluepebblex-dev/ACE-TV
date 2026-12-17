@@ -608,6 +608,16 @@ public class ApiConfig {
                 defaultMovieSite = sb;
             sourceBeanList.put(siteKey, sb);
         }
+        // 点播源运行时状态：首次灌库（内置 JSON = 出厂基线），再把库里被备用源顶替过的
+        // api/name 覆盖回 SourceBean。只对内置配置生效，自定义源不走库，避免串配置。
+        // 任何异常都吞掉——DB 只是增强，绝不能让配置加载失败（1.0.50 教训）。
+        try {
+            if (isEmbeddedDefaultApi(Hawk.get(HawkConfig.API_URL, ""))) {
+                com.github.tvbox.osc.util.SourceStateStore.seed(new ArrayList<>(sourceBeanList.values()));
+                com.github.tvbox.osc.util.SourceStateStore.applyOverrides(new ArrayList<>(sourceBeanList.values()));
+            }
+        } catch (Throwable ignored) {
+        }
         if (sourceBeanList != null && sourceBeanList.size() > 0) {
             String home = Hawk.get(HawkConfig.HOME_API, "");
             SourceBean sh = getSource(home);

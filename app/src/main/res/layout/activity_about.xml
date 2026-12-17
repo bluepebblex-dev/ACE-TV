@@ -230,6 +230,24 @@
             android:textColor="@color/st_button_text"
             android:textSize="@dimen/st_text_body" />
 
+        <!-- 一键验源：快扫全部源连通性/耗时/片库，域名级聚合，结果写本机 -->
+        <TextView
+            android:id="@+id/aboutSourceCheck"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_10"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_240"
+            android:nextFocusRight="@id/aboutScroll"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:text="@string/about_source_check"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -108,6 +108,10 @@
         <activity
             android:name=".ui.activity.AboutActivity"
             android:screenOrientation="sensorLandscape" />
+        <activity
+            android:name=".ui.activity.SourceCheckActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape" />
             
         <service
             android:name=".server.PlayService"

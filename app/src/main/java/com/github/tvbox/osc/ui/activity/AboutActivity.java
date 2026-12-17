@@ -37,6 +37,7 @@ public class AboutActivity extends BaseActivity {
     private TextView sourceStatusView;
     private TextView hlsParallelBtn;
     private TextView deviceBenchBtn;
+    private View sourceCheckBtn;
     private static final ExecutorService BENCH_EXECUTOR = Executors.newSingleThreadExecutor();
 
     @Override
@@ -69,6 +70,7 @@ public class AboutActivity extends BaseActivity {
         TextView playStatsBtn = findViewById(R.id.aboutPlayStats);
         hlsParallelBtn = findViewById(R.id.aboutHlsParallel);
         deviceBenchBtn = findViewById(R.id.aboutDeviceBench);
+        sourceCheckBtn = findViewById(R.id.aboutSourceCheck);
         playStatsBtn.setOnFocusChangeListener(buttonFocus);
         hlsParallelBtn.setOnFocusChangeListener(buttonFocus);
         deviceBenchBtn.setOnFocusChangeListener(buttonFocus);
@@ -157,6 +159,10 @@ public class AboutActivity extends BaseActivity {
 
         // 设备性能评测：TV 基准跑分 → 评分/分项/并发建议 → 一键应用
         updateDeviceBenchText(DeviceBenchmark.load());
+        sourceCheckBtn.setOnClickListener(v -> {
+            FastClickCheckUtil.check(v);
+            startActivity(new Intent(this, SourceCheckActivity.class));
+        });
         deviceBenchBtn.setOnClickListener(v -> {
             FastClickCheckUtil.check(v);
             final AlertDialog[] waiting = new AlertDialog[1];

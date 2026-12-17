@@ -126,6 +126,10 @@
     <!-- 海报片名未聚焦态：比主文字略暗，但明显亮于副文字 -->
     <color name="st_text_title_idle">#E4E8ED</color>
     <color name="st_text_tertiary">#6B7480</color>
+    <!-- 验源结果状态色 -->
+    <color name="st_ok">#4ADE80</color>
+    <color name="st_error">#F87171</color>
+    <color name="st_warn">#FBBF24</color>
     <!-- 主色填充（焦点按钮、评分角标）上的文字色 -->
     <color name="st_on_accent">#1A0E07</color>
     <!-- Hero / 详情背景的渐变遮罩：分别为 82% 与 55% 不透明的 st_bg -->

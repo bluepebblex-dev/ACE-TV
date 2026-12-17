@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/st_bg"
+    android:orientation="horizontal"
+    android:paddingLeft="@dimen/vs_25"
+    android:paddingRight="@dimen/vs_25"
+    android:paddingTop="@dimen/vs_15"
+    android:paddingBottom="@dimen/vs_15">
+
+    <!-- 左侧：标题 + 控制 + 域名聚合 -->
+    <LinearLayout
+        android:layout_width="@dimen/vs_300"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingEnd="@dimen/vs_15">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/about_source_check_title"
+            android:textColor="@color/st_text_primary"
+            android:textSize="@dimen/st_text_title"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_8"
+            android:maxWidth="@dimen/vs_300"
+            android:text="@string/about_source_check_hint"
+            android:textColor="@color/st_text_tertiary"
+            android:textSize="@dimen/st_text_caption" />
+
+        <TextView
+            android:id="@+id/sourceCheckAction"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_14"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_200"
+            android:nextFocusRight="@+id/sourceCheckList"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:text="@string/about_source_check_start"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body" />
+
+        <TextView
+            android:id="@+id/sourceCheckProgress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_8"
+            android:textColor="@color/st_text_secondary"
+            android:textSize="@dimen/st_text_caption" />
+
+        <!-- 顶替失效源：验源发现内置源失效并达阈值后出现 -->
+        <TextView
+            android:id="@+id/sourceCheckFailover"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_10"
+            android:background="@drawable/st_button_pill_primary"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_200"
+            android:nextFocusRight="@+id/sourceCheckList"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:text="@string/about_source_failover"
+            android:textColor="@color/st_on_accent"
+            android:textSize="@dimen/st_text_body"
+            android:visibility="gone" />
+
+        <!-- 恢复默认源：把所有顶替过的源回滚到内置基线 -->
+        <TextView
+            android:id="@+id/sourceCheckRestore"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/st_pill_height"
+            android:layout_marginTop="@dimen/vs_10"
+            android:background="@drawable/st_button_pill"
+            android:focusable="true"
+            android:gravity="center"
+            android:minWidth="@dimen/vs_200"
+            android:nextFocusRight="@+id/sourceCheckList"
+            android:paddingLeft="@dimen/st_button_padding_h"
+            android:paddingRight="@dimen/st_button_padding_h"
+            android:singleLine="true"
+            android:text="@string/about_source_restore"
+            android:textColor="@color/st_button_text"
+            android:textSize="@dimen/st_text_body"
+            android:visibility="gone" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/vs_14"
+            android:text="@string/about_source_check_domain"
+            android:textColor="@color/st_text_primary"
+            android:textSize="@dimen/st_text_subtitle"
+            android:textStyle="bold" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_marginTop="@dimen/vs_6">
+            <LinearLayout
+                android:id="@+id/sourceCheckDomains"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </ScrollView>
+    </LinearLayout>
+
+    <!-- 右侧：逐条结果 -->
+    <ScrollView
+        android:id="@+id/sourceCheckList"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:nextFocusLeft="@id/sourceCheckAction"
+        android:background="@drawable/st_card_row_bg">
+        <LinearLayout
+            android:id="@+id/sourceCheckRows"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/vs_12" />
+    </ScrollView>
+</LinearLayout>
