@@ -476,14 +476,9 @@ public class HomeActivity extends BaseActivity {
                         pageAdapter.notifyDataSetChanged();
                     }
                 }
-                // takagen99 : Switch to show / hide source title
-                SourceBean home = ApiConfig.get().getHomeSourceBean();
+                // 首页品牌位固定显示应用名，避免被远端源站名称覆盖
                 tvName.clearAnimation();
-                if (HomeShow && home != null && home.getName() != null && !home.getName().isEmpty()) {
-                    tvName.setText(home.getName());
-                } else {
-                    tvName.setText(R.string.app_name);
-                }
+                tvName.setText(R.string.app_name);
             }
         });
     }
@@ -901,16 +896,9 @@ public class HomeActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
 
-        // takagen99 : Switch to show / hide source title
-        SourceBean home = ApiConfig.get().getHomeSourceBean();
-        if (Hawk.get(HawkConfig.HOME_SHOW_SOURCE, false)) {
-            if (home != null && home.getName() != null && !home.getName().isEmpty()) {
-                tvName.setText(home.getName());
-                tvName.clearAnimation();
-            }
-        } else {
-            tvName.setText(R.string.app_name);
-        }
+        // 首页品牌位固定显示应用名，避免被远端源站名称覆盖
+        tvName.clearAnimation();
+        tvName.setText(R.string.app_name);
 
         // 顶部控制与时间元素按用户需求移除，始终保持隐藏
         if (tvFind != null) tvFind.setVisibility(View.GONE);

@@ -30,7 +30,7 @@
             android:adjustViewBounds="true"
             android:layout_marginBottom="@dimen/vs_10"
             android:importantForAccessibility="no"
-            app:srcCompat="@drawable/st_logo_mark" />
+            app:srcCompat="@drawable/app_icon" />
 
         <TextView
             android:layout_width="wrap_content"

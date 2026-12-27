@@ -246,7 +246,7 @@
                     android:duplicateParentState="true"
                     android:focusable="false"
                     android:importantForAccessibility="no"
-                    app:srcCompat="@drawable/st_logo_mark" />
+                    app:srcCompat="@drawable/app_icon" />
 
                 <TextView
                     android:id="@+id/tvName"
@@ -378,7 +378,7 @@
                 android:layout_height="@dimen/vs_150"
                 android:alpha="0"
                 android:importantForAccessibility="no"
-                app:srcCompat="@drawable/st_logo_mark" />
+                app:srcCompat="@drawable/app_icon" />
 
             <TextView
                 android:id="@+id/splashName"

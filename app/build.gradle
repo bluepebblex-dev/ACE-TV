@@ -6,8 +6,8 @@ def static buildTime() {
     return new Date().format("yyyyMMdd_HHmm", TimeZone.getTimeZone("GMT+08:00"))
 }
 
-def appVersionCode = 69
-def appVersionName = "1.0.69"
+def appVersionCode = 70
+def appVersionName = "1.0.70"
 def releaseStoreFilePath = (findProperty("YIWANTV_RELEASE_STORE_FILE") ?: System.getenv("YIWANTV_RELEASE_STORE_FILE")) as String
 def releaseStorePassword = (findProperty("YIWANTV_RELEASE_STORE_PASSWORD") ?: System.getenv("YIWANTV_RELEASE_STORE_PASSWORD")) as String
 def releaseKeyAlias = (findProperty("YIWANTV_RELEASE_KEY_ALIAS") ?: System.getenv("YIWANTV_RELEASE_KEY_ALIAS")) as String
@@ -140,9 +140,9 @@ android {
             def flavorNames = variant.productFlavors.collect { it.name == "normal" ? "java" : it.name }.join('-')
             // 只有真正配置了签名才叫 signed，否则文件名会把未签名包伪装成可发布产物
             def signedSuffix = hasReleaseSigning ? "signed" : "unsigned"
-            def fileName = "SummerTV-v${appVersionName}-${variant.buildType.name}-${flavorNames}.apk"
+            def fileName = "AceTV-v${appVersionName}-${variant.buildType.name}-${flavorNames}.apk"
             if (variant.buildType.name == "release" && brandFlavor == "generic" && modeFlavor == "normal") {
-                fileName = "SummerTV-v${appVersionName}-release-${abiName}-${signedSuffix}.apk"
+                fileName = "AceTV-v${appVersionName}-release-${abiName}-${signedSuffix}.apk"
             }
             outputFileName = fileName
         }
