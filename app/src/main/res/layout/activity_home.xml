@@ -161,6 +161,34 @@
                 android:textColor="@color/st_rail_text"
                 android:textSize="@dimen/st_text_caption" />
         </LinearLayout>
+
+<LinearLayout
+            android:id="@+id/navManga"
+            android:layout_width="@dimen/st_rail_item_size"
+            android:layout_height="@dimen/st_rail_item_size"
+            android:layout_marginTop="@dimen/vs_2"
+            android:background="@drawable/st_rail_item"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:layout_width="@dimen/st_rail_icon"
+                android:layout_height="@dimen/st_rail_icon"
+                android:duplicateParentState="true"
+                app:srcCompat="@drawable/hm_manga"
+                app:tint="@color/st_rail_text" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/vs_4"
+                android:duplicateParentState="true"
+                android:singleLine="true"
+                android:text="漫画"
+                android:textColor="@color/st_rail_text"
+                android:textSize="@dimen/st_text_caption" />
+        </LinearLayout>
     </LinearLayout>
 
     <LinearLayout

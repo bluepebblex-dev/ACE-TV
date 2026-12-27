@@ -957,9 +957,9 @@ public class HomeActivity extends BaseActivity {
     }
 
     private void initNavRail() {
-        // 顺序与布局一致：搜索、历史、收藏、直播
+        // 顺序与布局一致：搜索、历史、收藏、直播、漫画
         navRailItems = new View[]{findViewById(R.id.navSearch), findViewById(R.id.navHistory),
-                findViewById(R.id.navCollect), findViewById(R.id.navLive)};
+                findViewById(R.id.navCollect), findViewById(R.id.navLive), findViewById(R.id.navManga)};
         View.OnClickListener click = v -> {
             HawkConfig.hotVodDelete = false;
             FastClickCheckUtil.check(v);
@@ -972,6 +972,8 @@ public class HomeActivity extends BaseActivity {
                 jumpActivity(SearchActivity.class);
             } else if (id == R.id.navCollect) {
                 jumpActivity(CollectActivity.class);
+            } else if (id == R.id.navManga) {
+                startActivity(new android.content.Intent(this, com.github.tvbox.osc.manga.MangaActivity.class));
             }
         };
         View.OnFocusChangeListener focusAnim = (v, hasFocus) -> {

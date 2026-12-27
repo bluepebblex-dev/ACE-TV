@@ -229,4 +229,8 @@
         <item name="android:textColor">@color/st_text_primary</item>
         <item name="android:textStyle">bold</item>
     </style>
+    <style name="MangaTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@color/color_32364E</item>
+    </style>
 </resources>

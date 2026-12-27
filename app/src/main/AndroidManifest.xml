@@ -57,6 +57,22 @@
         tools:replace="android:allowBackup">
 
         <activity
+            android:name=".manga.MangaActivity"
+            android:theme="@style/MangaTheme"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false" />
+        <activity
+            android:name=".manga.MangaDetailActivity"
+            android:theme="@style/MangaTheme"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false" />
+        <activity
+            android:name=".manga.MangaReaderActivity"
+            android:theme="@style/MangaTheme"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.activity.HomeActivity"
             android:screenOrientation="sensorLandscape"
             android:exported="true"
