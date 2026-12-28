@@ -38,8 +38,15 @@ public class MyVideoView extends VideoView implements DrawHandler.Callback {
         return mVideoSize;
     }
 
+    private long lastSeekMs = -1;
+
+    public long getLastSeekMs() {
+        return lastSeekMs;
+    }
+
     @Override
     public void seekTo(long pos) {
+        lastSeekMs = android.os.SystemClock.elapsedRealtime();
         super.seekTo(pos);
         if (haveDanmu()) danmuView.seekTo(pos);
     }

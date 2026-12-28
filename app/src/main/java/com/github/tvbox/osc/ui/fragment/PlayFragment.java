@@ -100,6 +100,7 @@ import com.github.tvbox.osc.util.PlayerHelper;
 import com.github.tvbox.osc.util.LineOrder;
 import com.github.tvbox.osc.util.PlaybackCandidates;
 import com.github.tvbox.osc.util.SiteQualityStore;
+import com.github.tvbox.osc.util.EpisodeMatcher;
 import com.github.tvbox.osc.util.SourceRanker;
 import com.github.tvbox.osc.util.StringUtils;
 import com.github.tvbox.osc.util.SubtitleHelper;
@@ -155,6 +156,7 @@ import tv.danmaku.ijk.media.player.IMediaPlayer;
 import tv.danmaku.ijk.media.player.IjkTimedText;
 import xyz.doikki.videoplayer.player.AbstractPlayer;
 import xyz.doikki.videoplayer.player.ProgressManager;
+import xyz.doikki.videoplayer.player.VideoView;
 
 /**
  * 点播播放器（UI 重构阶段 D：PlayActivity 与 PlayFragment 合并为这一份实现）。
@@ -328,9 +330,11 @@ public class PlayFragment extends BaseLazyFragment {
                 } else if (msg.what == MSG_BLACK_SCREEN_CHECK) {
                     onBlackScreenCheck();
                 } else if (msg.what == MSG_STABLE_PLAY) {
-                    triedFlags.clear();
-                    autoRetryCount = 0;
-                    onStablePlayReached();
+                    if (isAdvancing() && firstFrameRecorded) {
+                        triedFlags.clear();
+                        autoRetryCount = 0;
+                        onStablePlayReached();
+                    }
                 } else if (msg.what == MSG_SITE_TIMEOUT) {
                     onFailoverSiteResult(null, true);
                 } else if (msg.what == 100) {
@@ -402,6 +406,7 @@ public class PlayFragment extends BaseLazyFragment {
                     e.printStackTrace();
                 }
                 long skip = st * 1000L;
+                if (resumeAt >= 0 && url != null && url.equals(progressKey)) return Math.max(skip, resumeAt);
                 if (CacheManager.getCache(MD5.string2MD5(url)) == null) {
                     return skip;
                 }
@@ -441,8 +446,8 @@ public class PlayFragment extends BaseLazyFragment {
             }
 
             @Override
-            public void playStarted() {
-                onFirstFrame();
+            public void playbackState(int state) {
+                observePlayback(state);
             }
 
             @Override
@@ -491,7 +496,8 @@ public class PlayFragment extends BaseLazyFragment {
             public void updatePlayerCfg() {
                 mVodInfo.playerCfg = mVodPlayerCfg.toString();
                 if (playSwitched) {
-                    // 换过线路 / 站点后详情页的 vodInfo 已过期，由本页直接写历史
+                    // 换过线路 / 站点后详情页的 vodInfo 已过期，由本页直接写历史；必须已真出帧
+                    if (!firstFrameRecorded) return;
                     savePlaySwitched();
                 } else {
                     EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH, mVodPlayerCfg));
@@ -1059,7 +1065,6 @@ public class PlayFragment extends BaseLazyFragment {
                         } else {
                             PlayerHelper.updateCfg(mVideoView, mVodPlayerCfg, -1, true);
                         }
-                                        applyPendingResumePosition(); // 卡顿换源：写新 key 的续播点，BaseVideoView 起播时自动 seek
                                         mVideoView.setProgressKey(progressKey);
                                         // 6 并发分片预取：m3u8 点播起播时独立拉清单 + 预取后续 6 片（突破单连接限速）
                         if (url.contains("m3u8") && !url.contains("127.0.0.1") && !url.contains("/dash/")) {
@@ -1289,6 +1294,9 @@ public class PlayFragment extends BaseLazyFragment {
         triedFlags.clear();
         playSwitched = false;
         failoverCandidate = null;
+        resumeAt = -1;
+        previousRecord = null;
+        resumeEpisode = null;
         initPlayerCfg();
         play(false);
     }
@@ -1584,6 +1592,7 @@ public class PlayFragment extends BaseLazyFragment {
     @Override
     public void onPause() {
         super.onPause();
+        stopObservation();
         if (stallWatchdog != null) stallWatchdog.suspend();
         if (mVideoView != null) {
             getVodController().mProgressTop.setAlpha(0);
@@ -1598,6 +1607,7 @@ public class PlayFragment extends BaseLazyFragment {
         if (mVideoView != null) {
             getVodController().mProgressTop.setAlpha(1);
             mVideoView.resume();
+            observePlayback(mVideoView.getCurrentPlayState());
         }
     }
 
@@ -1619,6 +1629,7 @@ public class PlayFragment extends BaseLazyFragment {
 
     @Override
     public void onDestroyView() {
+        stopObservation();
         if (stallWatchdog != null) { stallWatchdog.disarm(); stallWatchdog = null; }
         if (statsOverlay != null) statsOverlay.shutdown();
         super.onDestroyView();
@@ -1719,6 +1730,10 @@ public class PlayFragment extends BaseLazyFragment {
      * 换线、换站只在独立播放页做；详情页小窗保持原行为。
      */
     boolean autoRetry() {
+        if (firstFrameRecorded && mVideoView != null && mVodInfo != null && mVodInfo.seriesMap != null
+                && mVideoView.getCurrentPosition() > 0) {
+            markStallResumePosition();
+        }
         if (loadFoundVideoUrls != null && loadFoundVideoUrls.size() > 0) {
             autoRetryFromLoadFoundVideoUrls();
             return true;
@@ -1803,6 +1818,50 @@ public class PlayFragment extends BaseLazyFragment {
         com.github.tvbox.osc.player.PlaybackDiagnostics.setWatchdog(stallWatchdog);
     }
 
+    private boolean isAdvancing() {
+        if (!isResumed() || mVideoView == null || !mVideoView.isPlaying()) return false;
+        int state = mVideoView.getCurrentPlayState();
+        return (state == VideoView.STATE_PLAYING || state == VideoView.STATE_BUFFERED)
+                && mVideoView.hasRenderedOutput();
+    }
+
+    private final Runnable waitForFrame = new Runnable() {
+        @Override public void run() {
+            if (mVideoView == null || !isResumed()) return;
+            if (!isAdvancing()) {
+                if (SystemClock.elapsedRealtime() - playRequestAt < START_WATCHDOG_MS)
+                    mHandler.postDelayed(this, 120);
+                return;
+            }
+            onFirstFrame();
+            if (!mHandler.hasMessages(MSG_STABLE_PLAY)) {
+                mHandler.sendEmptyMessageDelayed(MSG_STABLE_PLAY, STABLE_PLAY_MS);
+            }
+        }
+    };
+
+    private void stopObservation() {
+        if (mHandler != null) {
+            mHandler.removeCallbacks(waitForFrame);
+            mHandler.removeMessages(MSG_STABLE_PLAY);
+            mHandler.removeMessages(MSG_BLACK_SCREEN_CHECK);
+        }
+    }
+
+    private void observePlayback(int state) {
+        if (mHandler == null || mVideoView == null) return;
+        mHandler.removeCallbacks(waitForFrame);
+        if (state == VideoView.STATE_PLAYING || state == VideoView.STATE_BUFFERED) {
+            if (!firstFrameRecorded && !mHandler.hasMessages(MSG_BLACK_SCREEN_CHECK)) {
+                mHandler.sendEmptyMessageDelayed(MSG_BLACK_SCREEN_CHECK, BLACK_SCREEN_CHECK_MS);
+            }
+            mHandler.post(waitForFrame);
+            return;
+        }
+        mHandler.removeMessages(MSG_STABLE_PLAY);
+        mHandler.removeMessages(MSG_BLACK_SCREEN_CHECK);
+    }
+
     private void onFirstFrame() {
         if (firstFrameRecorded || mVodInfo == null) return;
         firstFrameRecorded = true;
@@ -1814,6 +1873,14 @@ public class PlayFragment extends BaseLazyFragment {
         mHandler.sendEmptyMessageDelayed(MSG_BLACK_SCREEN_CHECK, BLACK_SCREEN_CHECK_MS);
         mHandler.removeMessages(MSG_STABLE_PLAY);
         mHandler.sendEmptyMessageDelayed(MSG_STABLE_PLAY, STABLE_PLAY_MS);
+        resumeAt = -1;
+        if (playSwitched) {
+            savePlaySwitched();
+            if (previousRecord != null && !previousRecord.sourceKey.equals(sourceKey)) {
+                RoomDataManger.deleteVodRecord(previousRecord.sourceKey, previousRecord);
+            }
+            previousRecord = null;
+        }
         // 出首帧后启动卡顿自愈监控（仅独立播放页有换线/换源链）
         if (isStandalone() && !extPlay) {
             initStallWatchdog();
@@ -1982,8 +2049,10 @@ public class PlayFragment extends BaseLazyFragment {
             if (triedFlags.contains(flag.name)) continue;
             triedFlags.add(flag.name);
             List<VodInfo.VodSeries> list = mVodInfo.seriesMap.get(flag.name);
-            int idx = SourceRanker.alignEpisode(episodeNames(list), curName, curIdx, cur.size());
+            int idx = EpisodeMatcher.verifiedEpisode(mVodInfo.name, episodeNames(cur),
+                    mVodInfo.name, episodeNames(list), curIdx);
             if (idx < 0) continue;
+            if (resumeAt >= 0) resumeEpisode = list.get(idx).name;
             mVodInfo.playFlag = flag.name;
             setEpisode(mVodInfo, idx, list.size());
             failoverEpisode = mVodInfo.getplayIndex();
@@ -2065,14 +2134,15 @@ public class PlayFragment extends BaseLazyFragment {
         List<String> curNames = episodeNames(cur);
         for (VodInfo.VodSeriesFlag flag : info.seriesFlags) {
             List<VodInfo.VodSeries> list = info.seriesMap.get(flag.name);
-            int idx = com.github.tvbox.osc.util.EpisodeMatcher.alignEpisode(
-                    mVodInfo.name, curNames, info.name, episodeNames(list), curName, curIdx, cur.size());
+            int idx = EpisodeMatcher.verifiedEpisode(mVodInfo.name, curNames,
+                    info.name, episodeNames(list), curIdx);
             if (idx < 0) continue;
+            // 等新画面真正开始播放后再迁移历史，避免起播失败丢掉旧记录
+            if (previousRecord == null) previousRecord = mVodInfo;
+            if (resumeAt >= 0) resumeEpisode = list.get(idx).name;
             info.playFlag = flag.name;
             setEpisode(info, idx, list.size());
             info.playerCfg = "";
-            // 旧站点的历史记录换成新站点的，避免历史里出现两条同名影片
-            RoomDataManger.deleteVodRecord(mVodInfo.sourceKey, mVodInfo);
             mVodInfo = info;
             sourceKey = c.sourceKey;
             sourceBean = ApiConfig.get().getSource(sourceKey);
@@ -2140,9 +2210,9 @@ public class PlayFragment extends BaseLazyFragment {
         mHandler.removeMessages(MSG_START_WATCHDOG);
         mHandler.removeMessages(MSG_BLACK_SCREEN_CHECK);
         mHandler.removeMessages(MSG_STABLE_PLAY);
-        if (playSwitched) {
-            savePlaySwitched();
-        } else {
+        mHandler.removeCallbacks(waitForFrame);
+        if (reset || !TextUtils.equals(resumeEpisode, vs.name)) resumeAt = -1;
+        if (!playSwitched) {
             EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH, mVodInfo.getplayIndex()));
         }
         EventBus.getDefault().post(new RefreshEvent(RefreshEvent.TYPE_REFRESH_NOTIFY, mVodInfo.name + "&&" + vs.name));
@@ -2229,34 +2299,27 @@ public class PlayFragment extends BaseLazyFragment {
     private String progressKey;
 
     /**
-     * 卡顿自动换线/换源时记住卡顿处的位置，换源后从该处续播（而不是从头）。
-     * 只由 StallWatchdog 的卡顿回调设置；正常切集/手动换源不设置，保持原行为。
-     * 在 startPlayUrl() 里写入「新的」progressKey 缓存后即清零——写早了会被
-     * mObserverPlayResult 用服务端 proKey 覆盖 progressKey，导致写到旧 key 上读不到。
+     * 换线 / 换站 / 卡顿自愈的在同集续播位置。
+     * 由 progressManager.getSavedProgress 在当前 progressKey 上直接返回，不落缓存，
+     * 因此不会被服务端 proKey 覆盖或旧站点残留进度拉回；真出帧后清零。
      */
-    private long pendingResumePositionMs = -1;
+    private long resumeAt = -1;
+    private VodInfo previousRecord = null;
+    private String resumeEpisode = null;
 
-    /** 记录卡顿位置；只在点播、位置有效时生效。 */
+    /** 记录当前位置，供换线/换站后从同一集同一进度继续。 */
     private void markStallResumePosition() {
         try {
             long pos = mVideoView == null ? -1 : mVideoView.getCurrentPosition();
-            pendingResumePositionMs = (pos > 500 && pos < 24 * 60 * 60 * 1000L) ? pos : -1;
+            resumeAt = (pos > 500 && pos < 24 * 60 * 60 * 1000L) ? pos : -1;
+            if (resumeAt >= 0 && mVodInfo != null && mVodInfo.seriesMap != null
+                    && mVodInfo.seriesMap.get(mVodInfo.playFlag) != null) {
+                List<VodInfo.VodSeries> list = mVodInfo.seriesMap.get(mVodInfo.playFlag);
+                int idx = mVodInfo.getplayIndex();
+                if (idx >= 0 && idx < list.size()) resumeEpisode = list.get(idx).name;
+            }
         } catch (Throwable ignored) {
-            pendingResumePositionMs = -1;
-        }
-    }
-
-    /** 换源后把卡顿位置写进新 key 的进度缓存，让现有 seek 链路自动续播；用完即清。 */
-    private void applyPendingResumePosition() {
-        long pos = pendingResumePositionMs;
-        pendingResumePositionMs = -1;
-        if (pos <= 0 || progressKey == null || progressKey.isEmpty()) return;
-        try {
-            String newKey = MD5.string2MD5(progressKey);
-            long old = CacheManager.getCache(newKey) == null ? 0 : (long) CacheManager.getCache(newKey);
-            // 只前进不后退：新源自带更靠后的进度时不要覆盖；同时避免旧 site 残留进度把它拉回去
-            if (pos > old) CacheManager.save(newKey, pos);
-        } catch (Throwable ignored) {
+            resumeAt = -1;
         }
     }
     private String parseFlag;

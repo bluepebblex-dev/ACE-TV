@@ -374,6 +374,33 @@ public final class EpisodeMatcher {
         return new EpisodeInfo(rawName, isExtra, 0, -1, -1, false, null, "");
     }
 
+    public static boolean extraOnly(String name) {
+        return name != null && EP_EXTRA.matcher(name).find();
+    }
+
+    /** 自动切换必须能确认同一集，不用列表下标或纯标题包含关系猜测。 */
+    public static int verifiedEpisode(String title, List<String> from, String other,
+                                      List<String> to, int current) {
+        if (from == null || to == null || current < 0 || current >= from.size()
+                || titleMatchScore(title, other) != 2 || titleMatchScore(other, title) != 2) return -1;
+        String name = from.get(current);
+        int i = alignEpisode(title, from, other, to, name, current, from.size());
+        if (i < 0 || i >= to.size()) return -1;
+        EpisodeInfo a = parseEpisode(name), b = parseEpisode(to.get(i));
+        if (a.isExtra != b.isExtra || (a.season > 0 && b.season > 0 && a.season != b.season)) return -1;
+        if (a.hasDate() || b.hasDate())
+            return a.hasDate() && a.dateKey.equals(b.dateKey) && a.dateSuffix.equals(b.dateSuffix) ? i : -1;
+        if (a.hasNumber() || b.hasNumber()) {
+            if (!a.hasNumber() || !b.hasNumber()) return -1;
+            int x = a.absolute ? 0 : computeRangeOffset(titleKey(title).range, from);
+            int y = b.absolute ? 0 : computeRangeOffset(titleKey(other).range, to);
+            return a.number + x == b.number + y ? i : -1;
+        }
+        if (from.size() == 1 && to.size() == 1) return i;
+        String normalized = normalizeLettersDigits(name);
+        return !normalized.isEmpty() && normalized.equals(normalizeLettersDigits(to.get(i))) ? i : -1;
+    }
+
     /** 兼容既有 SourceRanker.alignEpisode 签名。 */
     public static int alignEpisode(List<String> targetNames, String currentName, int currentIndex, int currentTotal) {
         return alignEpisode(null, null, null, targetNames, currentName, currentIndex, currentTotal);
