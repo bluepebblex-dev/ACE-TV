@@ -73,6 +73,7 @@ public class FastSearchActivity extends BaseActivity {
     private TextView mSearchTitle;
     private TextView btnPlayableFilter;
     private PlayableStreamFilter streamFilter;
+    private boolean relatedOnly;
     private TvRecyclerView mGridView;
     private TvRecyclerView mGridViewFilter;
     private TvRecyclerView mGridViewWord;
@@ -187,13 +188,7 @@ public class FastSearchActivity extends BaseActivity {
             @Override
             public void onVerifiedPlayable(Movie.Video video) {
                 if (!streamFilter.isPlayableOnly() || isFinishing()) return;
-                List<Movie.Video> single = new ArrayList<>(1);
-                single.add(video);
-                addWordAdapterIfNeed(video.sourceKey);
-                if (SearchResultMerger.merge(searchAdapter, mGridView, single, searchTitle, siteElapsed, streamFilter)) {
-                    showSuccess();
-                    if (!isFilterMode) mGridView.setVisibility(View.VISIBLE);
-                }
+                rebuildDisplayedList();
             }
 
             @Override
@@ -209,8 +204,8 @@ public class FastSearchActivity extends BaseActivity {
                     updateFilterButton();
                     rebuildDisplayedList();
                     Toast.makeText(FastSearchActivity.this, R.string.fs_no_playable_tip, Toast.LENGTH_SHORT).show();
-                } else if (searchAdapter.getData().isEmpty()) {
-                    showEmpty();
+                } else {
+                    rebuildDisplayedList();
                 }
             }
         });
@@ -391,6 +386,11 @@ public class FastSearchActivity extends BaseActivity {
 
     private void updateHeaderText(int playableCount, int totalCount, boolean probing) {
         if (mSearchTitle == null || streamFilter == null) return;
+        if (relatedOnly) {
+            mSearchTitle.setText(R.string.vod_related);
+            return;
+        }
+        if (searchAdapter != null) playableCount = totalCount = searchAdapter.getData().size();
         if (streamFilter.isPlayableOnly()) {
             mSearchTitle.setText(probing
                     ? getString(R.string.fs_results_probing, playableCount)
@@ -424,13 +424,8 @@ public class FastSearchActivity extends BaseActivity {
 
     private void rebuildDisplayedList() {
         if (streamFilter == null) return;
-        List<Movie.Video> source = streamFilter.isPlayableOnly()
-                ? streamFilter.getVerifiedItems()
-                : streamFilter.getAllItems();
-        List<Movie.Video> ranked = SearchResultMerger.rankWithQuality(source,
-                searchTitle, SiteQualityStore.quality(), siteElapsed,
-                streamFilter.isPlayableOnly() ? streamFilter : null);
-        searchAdapter.setNewData(ranked);
+        relatedOnly = SearchResultMerger.showSeasons(searchAdapter, searchTitle, siteElapsed, streamFilter);
+        List<Movie.Video> ranked = searchAdapter.getData();
         if (!ranked.isEmpty()) {
             showSuccess();
             if (!isFilterMode) mGridView.setVisibility(View.VISIBLE);
@@ -459,6 +454,7 @@ public class FastSearchActivity extends BaseActivity {
     private void search(String title) {
         cancel();
         showLoading();
+        relatedOnly = false;
         this.searchTitle = title;
         fenci();
         mGridView.setVisibility(View.INVISIBLE);
@@ -628,19 +624,7 @@ public class FastSearchActivity extends BaseActivity {
                 return;
             }
         }
-        String lastKey = null;
-        for (Movie.Video v : incoming) {
-            if (v.sourceKey != null && !v.sourceKey.equals(lastKey)) {
-                lastKey = addWordAdapterIfNeed(v.sourceKey);
-            }
-        }
-        if (SearchResultMerger.merge(searchAdapter, mGridView, incoming, searchTitle, siteElapsed)) {
-            showSuccess();
-            if (!isFilterMode) mGridView.setVisibility(View.VISIBLE);
-        }
-        if (streamFilter != null) {
-            updateHeaderText(streamFilter.getPlayableCount(), streamFilter.getTotalCount(), streamFilter.isProbing());
-        }
+        rebuildDisplayedList();
     }
 
     private void openDetail(Movie.Video video) {
@@ -655,10 +639,7 @@ public class FastSearchActivity extends BaseActivity {
                 if (pre.matchedFlag != null) bundle.putString(SmartSourceResolver.EXTRA_PREFERRED_FLAG, pre.matchedFlag);
             }
         }
-        // 同名的其他站点按当前排序交给播放页，播放失败时自动换源
-        List<Movie.Video> all = new ArrayList<>(searchAdapter.getData());
-        all.addAll(pendingVods);
-        SearchResultMerger.putCandidates(bundle, all, video);
+        SearchResultMerger.putSeasonCandidates(bundle, streamFilter, video, siteElapsed);
         jumpActivity(DetailActivity.class, bundle);
     }
 

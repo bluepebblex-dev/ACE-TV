@@ -39,6 +39,44 @@ public final class SearchResultMerger {
     private SearchResultMerger() {
     }
 
+    /** 卡片按季更新，使用稳定的季标识让遥控器焦点跟随原条目。 */
+    public static boolean showSeasons(BaseQuickAdapter<Movie.Video, ?> adapter,
+                                      String query, Map<String, Long> elapsed, PlayableStreamFilter filter) {
+        boolean verified = filter.isPlayableOnly();
+        List<Movie.Video> source = verified ? filter.getVerifiedItems() : filter.getAllItems();
+        List<Movie.Video> ranked = rankWithQuality(source, query, SiteQualityStore.quality(), elapsed,
+                verified ? filter : null);
+        SeasonResults result = new SeasonResults(query, ranked, !filter.isProbing());
+        List<Movie.Video> old = new ArrayList<>(adapter.getData());
+        List<Movie.Video> next = result.cards;
+        if (old.isEmpty() || next.isEmpty()) {
+            if (!old.isEmpty() || !next.isEmpty()) adapter.setNewData(next);
+        } else if (!old.equals(next)) {
+            androidx.recyclerview.widget.DiffUtil.DiffResult diff =
+                    androidx.recyclerview.widget.DiffUtil.calculateDiff(new androidx.recyclerview.widget.DiffUtil.Callback() {
+                        @Override public int getOldListSize() { return old.size(); }
+                        @Override public int getNewListSize() { return next.size(); }
+                        @Override public boolean areItemsTheSame(int a, int b) {
+                            return SeasonResults.key(old.get(a)).equals(SeasonResults.key(next.get(b)));
+                        }
+                        @Override public boolean areContentsTheSame(int a, int b) {
+                            return old.get(a) == next.get(b);
+                        }
+                    });
+            adapter.getData().clear();
+            adapter.getData().addAll(next);
+            diff.dispatchUpdatesTo(adapter);
+        }
+        return result.related;
+    }
+
+    public static void putSeasonCandidates(android.os.Bundle bundle, PlayableStreamFilter filter,
+                                            Movie.Video selected, Map<String, Long> elapsed) {
+        List<Movie.Video> candidates = SeasonResults.candidates(selected, filter.getAllItems());
+        putCandidates(bundle, rankWithQuality(candidates, selected.name, SiteQualityStore.quality(),
+                elapsed, filter), selected);
+    }
+
     /** @return 合并后列表是否从空变为非空 */
     public static boolean merge(BaseQuickAdapter<Movie.Video, ?> adapter, RecyclerView list,
                                 List<Movie.Video> incoming, String query, Map<String, Long> elapsed) {

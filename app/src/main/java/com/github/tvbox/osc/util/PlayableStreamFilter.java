@@ -71,7 +71,7 @@ public final class PlayableStreamFilter {
     private final Callback callback;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private boolean playableOnly = true;
-    private boolean searchCompleted = false;
+    private volatile boolean searchCompleted = false;
 
     private final List<Movie.Video> allItems = new ArrayList<>();
     private final List<Movie.Video> verifiedItems = new ArrayList<>();
@@ -82,7 +82,8 @@ public final class PlayableStreamFilter {
     private AtomicBoolean cancelled = new AtomicBoolean(false);
     private final AtomicInteger activeProbes = new AtomicInteger(0);
     private final AtomicInteger submittedProbes = new AtomicInteger(0);
-    private final AtomicInteger fhdVerifiedCount = new AtomicInteger(0);
+    private final Map<String, Integer> highQualityBySeason = new HashMap<>();
+    private final Set<String> scheduledSeasons = new HashSet<>();
 
     public PlayableStreamFilter(Callback callback) {
         this.callback = callback;
@@ -142,8 +143,9 @@ public final class PlayableStreamFilter {
         return pre == null ? 0 : pre.kbps;
     }
 
-    public boolean isEarlyStopped() {
-        return fhdVerifiedCount.get() >= EARLY_STOP_FHD_COUNT;
+    private synchronized boolean enough(String group) {
+        Integer count = highQualityBySeason.get(group);
+        return count != null && count >= EARLY_STOP_FHD_COUNT;
     }
 
     /** 开始新搜索前重置全部状态与探测线程 */
@@ -156,7 +158,8 @@ public final class PlayableStreamFilter {
         searchCompleted = false;
         activeProbes.set(0);
         submittedProbes.set(0);
-        fhdVerifiedCount.set(0);
+        highQualityBySeason.clear();
+        scheduledSeasons.clear();
         cancelled = new AtomicBoolean(false);
         probePool = Executors.newFixedThreadPool(PROBE_THREADS);
     }
@@ -192,6 +195,8 @@ public final class PlayableStreamFilter {
         Collections.sort(toProbe, new Comparator<Movie.Video>() {
             @Override
             public int compare(Movie.Video a, Movie.Video b) {
+                int exact = Boolean.compare(SeasonResults.exact(query, b.name), SeasonResults.exact(query, a.name));
+                if (exact != 0) return exact;
                 int m = Integer.compare(SourceRanker.titleMatch(query, b.name), SourceRanker.titleMatch(query, a.name));
                 if (m != 0) return m;
                 return Double.compare(SiteQualityStore.score(b.sourceKey), SiteQualityStore.score(a.sourceKey));
@@ -199,31 +204,35 @@ public final class PlayableStreamFilter {
         });
 
         for (final Movie.Video video : toProbe) {
-            if (token.get() || isEarlyStopped()) break;
-            if (submittedProbes.incrementAndGet() > MAX_PROBES_PER_SEARCH) break;
+            if (token.get()) break;
+            String group = EpisodeMatcher.titleKey(video.name).canonicalKey();
+            if (enough(group)) continue;
+            boolean first = scheduledSeasons.add(group);
+            // 预留部分名额给较晚返回的季，避免首季的重复站点挤满队列。
+            if (submittedProbes.get() >= MAX_PROBES_PER_SEARCH - (first ? 0 : 10)) continue;
+            submittedProbes.incrementAndGet();
             activeProbes.incrementAndGet();
             try {
                 pool.execute(() -> {
                     try {
-                        if (token.get() || isEarlyStopped()) return;
+                        if (token.get() || enough(group)) return;
                         VodInfo info = SourceFetcher.ensureDetail(video, token);
-                        if (info == null || token.get() || isEarlyStopped()) {
+                        if (info == null || token.get() || enough(group)) {
                             return;
                         }
                         StreamProbe.Result res = StreamProbe.probeVod(
                                 info, video.sourceKey, 2, StreamProbe.ProbeMode.LIGHT, null, token);
                         if (res.isPlayable() && !token.get()) {
-                            preloadedMap.put(itemKey(video),
-                                    new Preloaded(info, res.matchedFlag, res.quality, res.latencyMs, res.kbps));
-                            if (res.quality != null
-                                    && (res.quality.tier == VideoQuality.Tier.UHD_4K
-                                    || res.quality.tier == VideoQuality.Tier.FHD_1080P)) {
-                                fhdVerifiedCount.incrementAndGet();
-                            }
                             int pCount;
                             int tCount;
                             synchronized (PlayableStreamFilter.this) {
                                 if (token.get()) return;
+                                preloadedMap.put(itemKey(video),
+                                        new Preloaded(info, res.matchedFlag, res.quality, res.latencyMs, res.kbps));
+                                if (SeasonResults.qualityWaitMs(res.quality) == 0) {
+                                    Integer count = highQualityBySeason.get(group);
+                                    highQualityBySeason.put(group, count == null ? 1 : count + 1);
+                                }
                                 verifiedItems.add(video);
                                 pCount = verifiedItems.size();
                                 tCount = allItems.size();
@@ -237,7 +246,10 @@ public final class PlayableStreamFilter {
                             });
                         }
                     } finally {
-                        int left = activeProbes.decrementAndGet();
+                        int left;
+                        synchronized (PlayableStreamFilter.this) {
+                            left = token.get() ? -1 : activeProbes.decrementAndGet();
+                        }
                         if (left <= 0 && !token.get()) {
                             checkFinished(token);
                         }

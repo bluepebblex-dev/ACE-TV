@@ -109,6 +109,7 @@ public class SearchActivity extends BaseActivity {
     private TextView tvSearchResultTitle;
     private TextView btnPlayableFilter;
     private PlayableStreamFilter streamFilter;
+    private boolean relatedOnly;
     private SearchKeyboard keyboard;
     private TextView tvAddress;
     private ImageView ivQRCode;
@@ -225,11 +226,7 @@ public class SearchActivity extends BaseActivity {
             @Override
             public void onVerifiedPlayable(Movie.Video video) {
                 if (!streamFilter.isPlayableOnly() || isFinishing()) return;
-                List<Movie.Video> single = new ArrayList<>(1);
-                single.add(video);
-                if (SearchResultMerger.merge(searchAdapter, mGridView, single, searchTitle, siteElapsed, streamFilter)) {
-                    showSearchResultsPane();
-                }
+                rebuildSearchList();
             }
 
             @Override
@@ -245,8 +242,8 @@ public class SearchActivity extends BaseActivity {
                     updateSearchFilterButton();
                     rebuildSearchList();
                     Toast.makeText(SearchActivity.this, R.string.fs_no_playable_tip, Toast.LENGTH_SHORT).show();
-                } else if (searchAdapter.getData().isEmpty()) {
-                    showEmpty();
+                } else {
+                    rebuildSearchList();
                 }
             }
         });
@@ -761,6 +758,11 @@ public class SearchActivity extends BaseActivity {
 
     private void updateSearchFilterHeader(int playableCount, int totalCount, boolean probing) {
         if (tvSearchResultTitle == null || streamFilter == null) return;
+        if (relatedOnly) {
+            tvSearchResultTitle.setText(R.string.vod_related);
+            return;
+        }
+        if (searchAdapter != null) playableCount = totalCount = searchAdapter.getData().size();
         if (streamFilter.isPlayableOnly()) {
             tvSearchResultTitle.setText(probing
                     ? getString(R.string.fs_results_probing, playableCount)
@@ -809,19 +811,14 @@ public class SearchActivity extends BaseActivity {
                 if (pre.matchedFlag != null) bundle.putString(SmartSourceResolver.EXTRA_PREFERRED_FLAG, pre.matchedFlag);
             }
         }
-        SearchResultMerger.putCandidates(bundle, new ArrayList<>(searchAdapter.getData()), video);
+        SearchResultMerger.putSeasonCandidates(bundle, streamFilter, video, siteElapsed);
         jumpActivity(DetailActivity.class, bundle);
     }
 
     private void rebuildSearchList() {
         if (streamFilter == null) return;
-        List<Movie.Video> source = streamFilter.isPlayableOnly()
-                ? streamFilter.getVerifiedItems()
-                : streamFilter.getAllItems();
-        List<Movie.Video> ranked = SearchResultMerger.rankWithQuality(source,
-                searchTitle, SiteQualityStore.quality(), siteElapsed,
-                streamFilter.isPlayableOnly() ? streamFilter : null);
-        searchAdapter.setNewData(ranked);
+        relatedOnly = SearchResultMerger.showSeasons(searchAdapter, searchTitle, siteElapsed, streamFilter);
+        List<Movie.Video> ranked = searchAdapter.getData();
         if (!ranked.isEmpty()) {
             showSearchResultsPane();
         } else if (!streamFilter.isProbing()) {
@@ -833,6 +830,7 @@ public class SearchActivity extends BaseActivity {
     private void search(String title) {
         cancel();
         showLoading();
+        relatedOnly = false;
         this.searchTitle = title;
         searchStartAt = SystemClock.elapsedRealtime();
         siteElapsed.clear();
@@ -848,6 +846,9 @@ public class SearchActivity extends BaseActivity {
     }
 
     private AtomicInteger allRunCount = new AtomicInteger(0);
+    private final Runnable completeSearch = () -> {
+        if (streamFilter != null && !isFinishing()) streamFilter.markSearchCompleted();
+    };
 
     private void searchResult() {
         try {
@@ -896,6 +897,8 @@ public class SearchActivity extends BaseActivity {
         }
         List<String> queries = EpisodeMatcher.buildSearchQueries(searchTitle);
         if (queries.isEmpty()) queries.add(searchTitle);
+        mGridView.removeCallbacks(completeSearch);
+        mGridView.postDelayed(completeSearch, 12000);
         allRunCount.set(siteKey.size() * queries.size());
         for (final String q : queries) {
             for (final String key : siteKey) {
@@ -926,11 +929,7 @@ public class SearchActivity extends BaseActivity {
                 if (streamFilter != null) {
                     streamFilter.submit(data, searchTitle);
                 }
-                if (streamFilter == null || !streamFilter.isPlayableOnly()) {
-                    if (SearchResultMerger.merge(searchAdapter, mGridView, data, searchTitle, siteElapsed)) {
-                        showSearchResultsPane();
-                    }
-                }
+                if (streamFilter != null && !streamFilter.isPlayableOnly()) rebuildSearchList();
             }
         }
 
@@ -947,11 +946,13 @@ public class SearchActivity extends BaseActivity {
     }
 
     private void cancel() {
+        if (mGridView != null) mGridView.removeCallbacks(completeSearch);
         OkGo.getInstance().cancelTag("search");
     }
 
     @Override
     protected void onDestroy() {
+        if (mGridView != null) mGridView.removeCallbacks(completeSearch);
         super.onDestroy();
         if (streamFilter != null) {
             streamFilter.destroy();

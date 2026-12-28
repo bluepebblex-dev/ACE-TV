@@ -91,4 +91,13 @@
     <string name="fs_results_probing">Playable: %1$d (checking…)</string>
     <string name="fs_results_all">All results: %1$d</string>
     <string name="fs_no_playable_tip">No direct playable stream verified; switched to all sources</string>
+    <string name="live_unavailable_short">Unavailable</string>
+    <string name="live_retry_channel">Retry</string>
+    <string name="live_open_channels">Channels</string>
+    <string name="live_lines_failed">Channel unavailable. Tried %1$d of %2$d streams.</string>
+    <string name="live_network_down">No connection. Check your network, then retry.</string>
+    <string name="vod_better_line">Playback is buffering. Try a more responsive stream?</string>
+    <string name="vod_change_line">Switch stream</string>
+    <string name="vod_keep_line">Keep watching</string>
+    <string name="vod_related">Possibly related</string>
 </resources>
