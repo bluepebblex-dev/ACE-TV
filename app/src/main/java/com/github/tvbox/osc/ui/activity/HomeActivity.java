@@ -912,6 +912,7 @@ public class HomeActivity extends BaseActivity {
             View ad = contentLayout.findViewWithTag("commercial_ad_" + AdPlacement.HOME_TOP_BANNER.name());
             if (ad != null) ad.setVisibility(View.GONE);
         }
+        UpdateManager.resumePendingInstall(this);
         UpdateManager.checkOnHome(this);
     }
 

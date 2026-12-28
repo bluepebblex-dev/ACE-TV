@@ -1,7 +1,9 @@
 package com.github.tvbox.osc.update;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -36,6 +38,18 @@ public final class UpdateManager {
     private static boolean promptedThisSession;
     /** 本进程内是否已经发起过自动检查 */
     private static boolean autoCheckStarted;
+    /** Android 8.0+ 跳转系统授予「允许安装未知应用」权限后待续拉的安装包 */
+    private static File pendingInstallApk;
+    private static UpdateInfo pendingInstallInfo;
+    private static boolean awaitingInstallPermission;
+    private static final String PREF_PENDING_INSTALL = "summer_update_pending_install";
+    private static final String KEY_PENDING_APK_PATH = "apk_path";
+    private static final String KEY_PENDING_VERSION_CODE = "version_code";
+    private static final String KEY_PENDING_VERSION_NAME = "version_name";
+    private static final String KEY_PENDING_APK_URL = "apk_url";
+    private static final String KEY_PENDING_SHA256 = "sha256";
+    private static final String KEY_PENDING_SAVED_AT = "saved_at_ms";
+    static final long PENDING_INSTALL_TTL_MS = 10 * 60 * 1000L;
 
     private UpdateManager() {
     }
@@ -237,7 +251,104 @@ public final class UpdateManager {
         });
     }
 
-    /** 拉起系统安装器覆盖安装；Android 8.0+ 无权限时引导授权，拉起失败降级浏览器下载 */
+    /**
+     * Android 8.0+ 引导用户前往系统设置开启「允许安装未知应用」后，返回应用时自动续拉系统安装器。
+     * Android 11+ 授予该权限时系统会重启应用进程，因此支持从 SharedPreferences 恢复挂起状态（10 分钟内有效）。
+     * 由 {@code HomeActivity.onResume()} / {@code AboutActivity.onResume()} 调用。
+     */
+    public static void resumePendingInstall(final Activity activity) {
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        File apk = null;
+        UpdateInfo info = null;
+        boolean restoredFromDisk = false;
+        if (awaitingInstallPermission && pendingInstallApk != null) {
+            apk = pendingInstallApk;
+            info = pendingInstallInfo;
+        } else {
+            SharedPreferences sp = activity.getApplicationContext()
+                    .getSharedPreferences(PREF_PENDING_INSTALL, Context.MODE_PRIVATE);
+            String path = sp.getString(KEY_PENDING_APK_PATH, null);
+            long savedAt = sp.getLong(KEY_PENDING_SAVED_AT, 0L);
+            if (path != null && !path.isEmpty() && !isPendingExpired(savedAt, System.currentTimeMillis())) {
+                apk = new File(path);
+                info = new UpdateInfo();
+                info.versionCode = sp.getInt(KEY_PENDING_VERSION_CODE, 0);
+                info.versionName = sp.getString(KEY_PENDING_VERSION_NAME, "");
+                info.apkUrl = sp.getString(KEY_PENDING_APK_URL, null);
+                info.sha256 = sp.getString(KEY_PENDING_SHA256, null);
+                restoredFromDisk = true;
+            }
+        }
+        clearPendingInstall(activity);
+        if (apk == null || !apk.isFile()) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || activity.getPackageManager().canRequestPackageInstalls()) {
+            if (restoredFromDisk && info != null && info.sha256 != null && !info.sha256.trim().isEmpty()) {
+                if (!UpdateDownloader.verifySha256(apk, info.sha256.trim().toLowerCase(Locale.ROOT))) {
+                    LOG.e("Pending APK sha256 verification failed after process restart");
+                    return;
+                }
+            }
+            installApk(activity, apk, info);
+        }
+    }
+
+    static boolean isPendingExpired(long savedAtMs, long nowMs) {
+        return savedAtMs <= 0L || nowMs < savedAtMs || (nowMs - savedAtMs) > PENDING_INSTALL_TTL_MS;
+    }
+
+    static void setPendingInstall(File apkFile, UpdateInfo info) {
+        setPendingInstall(null, apkFile, info);
+    }
+
+    static void setPendingInstall(Context context, File apkFile, UpdateInfo info) {
+        pendingInstallApk = apkFile;
+        pendingInstallInfo = info;
+        awaitingInstallPermission = (apkFile != null);
+        if (context != null) {
+            SharedPreferences sp = context.getApplicationContext()
+                    .getSharedPreferences(PREF_PENDING_INSTALL, Context.MODE_PRIVATE);
+            if (apkFile != null) {
+                sp.edit()
+                        .putString(KEY_PENDING_APK_PATH, apkFile.getAbsolutePath())
+                        .putInt(KEY_PENDING_VERSION_CODE, info != null ? info.versionCode : 0)
+                        .putString(KEY_PENDING_VERSION_NAME, info != null ? info.versionName : "")
+                        .putString(KEY_PENDING_APK_URL, info != null ? info.apkUrl : null)
+                        .putString(KEY_PENDING_SHA256, info != null ? info.sha256 : null)
+                        .putLong(KEY_PENDING_SAVED_AT, System.currentTimeMillis())
+                        .apply();
+            } else {
+                sp.edit().clear().apply();
+            }
+        }
+    }
+
+    static boolean hasPendingInstall() {
+        return awaitingInstallPermission && pendingInstallApk != null;
+    }
+
+    static void clearPendingInstall() {
+        clearPendingInstall(null);
+    }
+
+    static void clearPendingInstall(Context context) {
+        pendingInstallApk = null;
+        pendingInstallInfo = null;
+        awaitingInstallPermission = false;
+        if (context != null) {
+            context.getApplicationContext()
+                    .getSharedPreferences(PREF_PENDING_INSTALL, Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .apply();
+        }
+    }
+
+    /** 拉起系统安装器覆盖安装；Android 8.0+ 无权限时引导授权，返回后自动续拉；拉起失败降级浏览器下载 */
     public static void installApk(final Activity activity, final File apkFile, final UpdateInfo info) {
         if (activity == null || activity.isFinishing() || apkFile == null || !apkFile.isFile()) return;
 
@@ -251,18 +362,21 @@ public final class UpdateManager {
                     new TipDialog.OnListener() {
                         @Override
                         public void left() {
+                            clearPendingInstall(activity);
                             holder[0].dismiss();
                         }
 
                         @Override
                         public void right() {
                             holder[0].dismiss();
+                            setPendingInstall(activity, apkFile, info);
                             try {
                                 Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                         Uri.parse("package:" + activity.getPackageName()));
                                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                                 activity.startActivity(intent);
                             } catch (Throwable th) {
+                                clearPendingInstall(activity);
                                 LOG.e("Open unknown sources settings failed: " + th.getMessage());
                                 openDownloadInBrowser(activity, info);
                             }
@@ -270,12 +384,14 @@ public final class UpdateManager {
 
                         @Override
                         public void cancel() {
+                            clearPendingInstall(activity);
                         }
                     });
             holder[0].show();
             return;
         }
 
+        clearPendingInstall(activity);
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -285,6 +401,8 @@ public final class UpdateManager {
                         activity.getPackageName() + ".fileprovider", apkFile);
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             } else {
+                UpdateDownloader.ensureReadableForLegacyInstaller(
+                        activity.getCacheDir(), apkFile, Build.VERSION.SDK_INT);
                 apkUri = Uri.fromFile(apkFile);
             }
             intent.setDataAndType(apkUri, "application/vnd.android.package-archive");

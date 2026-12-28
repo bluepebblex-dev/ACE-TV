@@ -1,6 +1,7 @@
 package com.github.tvbox.osc.update;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -83,7 +84,7 @@ public final class UpdateDownloader {
         mainHandler.post(r);
     }
 
-    private static OkHttpClient client() {
+    static OkHttpClient client() {
         if (client == null) {
             synchronized (UpdateDownloader.class) {
                 if (client == null) {
@@ -91,7 +92,7 @@ public final class UpdateDownloader {
                             .connectTimeout(10, TimeUnit.SECONDS)
                             .readTimeout(30, TimeUnit.SECONDS)
                             .followRedirects(true)
-                            .followSslRedirects(true)
+                            .followSslRedirects(false)
                             .build();
                 }
             }
@@ -99,12 +100,61 @@ public final class UpdateDownloader {
         return client;
     }
 
-    public static File getTargetApkFile(Context context, int versionCode) {
-        File dir = new File(context.getCacheDir(), "updates");
-        if (!dir.exists()) {
-            //noinspection ResultOfMethodCallIgnored
-            dir.mkdirs();
+    /**
+     * 选择安装包存放目录：
+     * <ul>
+     *   <li>API &lt; 24（Android 5.x/6.x）：安装器通过 {@code file://} URI 跨 UID 读取，
+     *       优先使用外部缓存目录 {@code externalCacheDir/updates/}；外部缓存不可用时回退到私有缓存目录。</li>
+     *   <li>API &gt;= 24（Android 7.0+）：通过 FileProvider 临时授权读取，保持在私有缓存目录内。</li>
+     * </ul>
+     */
+    static File resolveUpdateDir(File internalCacheDir, File externalCacheDir, int sdkInt) {
+        if (sdkInt < Build.VERSION_CODES.N && externalCacheDir != null) {
+            File extDir = new File(externalCacheDir, "updates");
+            if ((extDir.isDirectory() || extDir.mkdirs()) && extDir.canWrite()) {
+                return extDir;
+            }
         }
+        File internalDir = new File(internalCacheDir, "updates");
+        if (!internalDir.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            internalDir.mkdirs();
+        }
+        return internalDir;
+    }
+
+    /**
+     * API &lt; 24 回退到应用私有缓存目录时，放开父目录的跨 UID 遍历权限与 APK 文件的全局可读权限，
+     * 避免系统 PackageInstaller 跨 UID 打开 {@code file://} 失败。
+     */
+    static void ensureReadableForLegacyInstaller(File internalCacheDir, File apkFile, int sdkInt) {
+        if (sdkInt >= Build.VERSION_CODES.N || apkFile == null || !apkFile.isFile()) {
+            return;
+        }
+        try {
+            File parent = apkFile.getParentFile();
+            boolean inInternalCache = false;
+            if (internalCacheDir != null) {
+                String internalPath = internalCacheDir.getCanonicalPath();
+                String apkPath = apkFile.getCanonicalPath();
+                inInternalCache = apkPath.startsWith(internalPath + File.separator);
+            }
+            if (inInternalCache) {
+                //noinspection ResultOfMethodCallIgnored
+                internalCacheDir.setExecutable(true, false);
+                if (parent != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    parent.setExecutable(true, false);
+                }
+                //noinspection ResultOfMethodCallIgnored
+                apkFile.setReadable(true, false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static File getTargetApkFile(Context context, int versionCode) {
+        File dir = resolveUpdateDir(context.getCacheDir(), context.getExternalCacheDir(), Build.VERSION.SDK_INT);
         return new File(dir, "SummerTV-update-" + versionCode + ".apk");
     }
 
@@ -116,6 +166,7 @@ public final class UpdateDownloader {
             String expectedSha = info.sha256 == null ? "" : info.sha256.trim().toLowerCase(Locale.ROOT);
             // 1. 复用已校验完整的本地缓存
             if (target.isFile() && target.length() > 0 && verifySha256(target, expectedSha)) {
+                ensureReadableForLegacyInstaller(appCtx.getCacheDir(), target, Build.VERSION.SDK_INT);
                 postMain(() -> {
                     if (!handle.isCancelled()) {
                         callback.onProgress(100, target.length(), target.length());
@@ -208,6 +259,7 @@ public final class UpdateDownloader {
                             lastError = "保存安装包失败";
                             continue;
                         }
+                        ensureReadableForLegacyInstaller(appCtx.getCacheDir(), target, Build.VERSION.SDK_INT);
                         UpdateMirrors.remember(prefix);
                         final long finalSize = target.length();
                         postMain(() -> {

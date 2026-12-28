@@ -266,6 +266,7 @@ public class AboutActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        com.github.tvbox.osc.update.UpdateManager.resumePendingInstall(this);
         refreshSourceStatus();
     }
 
