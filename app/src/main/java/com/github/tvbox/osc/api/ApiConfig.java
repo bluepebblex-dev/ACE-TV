@@ -71,7 +71,6 @@ public class ApiConfig {
             "https://cdn.jsdelivr.net/gh/10000ge10000/iptv-api@master/output/user_result.m3u",
             "https://fastly.jsdelivr.net/gh/10000ge10000/iptv-api@master/output/user_result.m3u"
     };
-    private static final String REMOTE_LIVE_CACHE_FILE = "user_result.m3u";
     private static final AtomicBoolean REMOTE_LIVE_UPDATE_RUNNING = new AtomicBoolean(false);
     private static ApiConfig instance;
     private final LinkedHashMap<String, SourceBean> sourceBeanList;
@@ -363,33 +362,12 @@ public class ApiConfig {
                             requestRemoteLive(urlIndex + 1);
                             return;
                         }
-                        File cache = new File(App.getInstance().getFilesDir(), REMOTE_LIVE_CACHE_FILE);
-                        File temp = new File(App.getInstance().getFilesDir(), REMOTE_LIVE_CACHE_FILE + ".tmp");
-                        try (FileOutputStream fos = new FileOutputStream(temp)) {
-                            fos.write(content.getBytes("UTF-8"));
-                            fos.flush();
-                        } catch (Throwable th) {
-                            temp.delete();
-                            LOG.e("Remote live cache update failed: " + th.getMessage());
-                            REMOTE_LIVE_UPDATE_RUNNING.set(false);
-                            return;
-                        }
-                        try {
-                            if (cache.exists() && !cache.delete()) {
-                                throw new IOException("Unable to replace remote live cache");
-                            }
-                            if (!temp.renameTo(cache)) {
-                                throw new IOException("Unable to commit remote live cache");
-                            }
-                            LOG.i("Remote live cache updated from endpoint " + (urlIndex + 1));
-                            // 不在这里重建共享列表（可能正在直播），下次进入直播时生效
-                            LiveRepository.get().markStale();
-                        } catch (Throwable th) {
-                            temp.delete();
-                            LOG.e("Remote live cache commit failed: " + th.getMessage());
-                        } finally {
-                            REMOTE_LIVE_UPDATE_RUNNING.set(false);
-                        }
+                        LiveRepository.get().updateRemote(content,
+                                () -> {
+                                    LOG.i("Remote live cache updated from endpoint " + (urlIndex + 1));
+                                    REMOTE_LIVE_UPDATE_RUNNING.set(false);
+                                },
+                                () -> requestRemoteLive(urlIndex + 1));
                     }
 
                     @Override

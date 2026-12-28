@@ -145,6 +145,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import master.flame.danmaku.danmaku.model.BaseDanmaku;
@@ -1631,6 +1632,7 @@ public class PlayFragment extends BaseLazyFragment {
     public void onDestroyView() {
         stopObservation();
         if (stallWatchdog != null) { stallWatchdog.disarm(); stallWatchdog = null; }
+        stallProbeExecutor.shutdownNow();
         if (statsOverlay != null) statsOverlay.shutdown();
         super.onDestroyView();
         stopCastStateLoop();
@@ -1784,6 +1786,8 @@ public class PlayFragment extends BaseLazyFragment {
 
     /** 播放中卡顿自愈看门狗：出首帧后监控缓冲停滞，超时自动换线/换源 */
     private com.github.tvbox.osc.player.StallWatchdog stallWatchdog = null;
+    /** 卡顿换线前的候选线路实测（独立单线程，不阻塞起播线程池） */
+    private final ExecutorService stallProbeExecutor = Executors.newSingleThreadExecutor();
 
     private void initStallWatchdog() {
         if (stallWatchdog != null) return;
@@ -1800,20 +1804,32 @@ public class PlayFragment extends BaseLazyFragment {
                     }
                 },
                 stalledMs -> {
-                    // 卡顿确认：记失败（接入 SiteQualityStore 熔断/冷却），再走现有换线/换源链
-                                    com.github.tvbox.osc.util.LOG.i("StallWatchdog: 卡顿 " + stalledMs + "ms，自动换线/换源");
-                                    markStallResumePosition(); // 换源后从这里续播，不从头
-                                    if (stallWatchdog != null) stallWatchdog.restAfterFailover();
-                                    recordFailure();
-                    showSwitchToast("检测到持续卡顿，正在自动切换线路");
-                    // 卡顿是源站拉流慢，重试同一地址无意义：直接跳过同址重试进入换线/换源
-                    autoRetryCount = 1;
-                    if (!autoRetry()) {
-                        if (isAdded()) {
-                            requireActivity().runOnUiThread(() ->
-                                    setTip("网络持续卡顿，请检查线路或网络", false, true));
-                        }
-                    }
+                    // 卡顿确认：先冷却看门狗，再后台核验同集候选线路，只切到实测可播且更快的线路
+                    com.github.tvbox.osc.util.LOG.i("StallWatchdog: 卡顿 " + stalledMs + "ms，核验同集候选线路");
+                    markStallResumePosition(); // 换源后从这里续播，不从头
+                    if (stallWatchdog != null) stallWatchdog.restAfterFailover();
+                    recordFailure();
+                    final VodInfo current = mVodInfo;
+                    final Set<String> excluded = new HashSet<>(triedFlags);
+                    final AtomicBoolean cancel = new AtomicBoolean();
+                    stallProbeExecutor.execute(() -> {
+                        com.github.tvbox.osc.util.StallLineProber.Hit hit =
+                                com.github.tvbox.osc.util.StallLineProber.findBetter(current, excluded, cancel,
+                                        (url, site, c) -> com.github.tvbox.osc.util.StreamProbe.probeFresh(url, site, c));
+                        if (!isAdded() || getActivity() == null || getActivity().isFinishing()) return;
+                        requireActivity().runOnUiThread(() -> {
+                            if (!isAdded()) return;
+                            showSwitchToast(hit == null
+                                    ? "检测到持续卡顿，正在自动切换线路"
+                                    : "检测到持续卡顿，已核验并切换到更流畅的线路");
+                            // 卡顿是源站拉流慢，重试同一地址无意义：直接跳过同址重试进入换线/换源
+                            autoRetryCount = 1;
+                            if (hit != null && switchToVerifiedLine(hit)) return;
+                            if (!autoRetry()) {
+                                setTip("网络持续卡顿，请检查线路或网络", false, true);
+                            }
+                        });
+                    });
                 });
         com.github.tvbox.osc.player.PlaybackDiagnostics.setWatchdog(stallWatchdog);
     }
@@ -2036,6 +2052,22 @@ public class PlayFragment extends BaseLazyFragment {
         info.playGroupCount = groupCountFor(size);
         info.playGroup = index / info.playGroupCount;
         info.playIndex = index % info.playGroupCount;
+    }
+
+    /** 切到已实测同集可播且更快的线路，保留当前续播点。 */
+    private boolean switchToVerifiedLine(com.github.tvbox.osc.util.StallLineProber.Hit hit) {
+        if (!isResumed() || mVodInfo == null || mVodInfo.seriesMap == null) return false;
+        List<VodInfo.VodSeries> list = mVodInfo.seriesMap.get(hit.flag);
+        if (list == null || hit.index < 0 || hit.index >= list.size()) return false;
+        triedFlags.add(mVodInfo.playFlag);
+        if (resumeAt >= 0) resumeEpisode = list.get(hit.index).name;
+        mVodInfo.playFlag = hit.flag;
+        setEpisode(mVodInfo, hit.index, list.size());
+        playSwitched = true;
+        failoverEpisode = mVodInfo.getplayIndex();
+        showSwitchToast("已切换到线路「" + hit.flag + "」(" + hit.latencyMs + "ms)");
+        play(false);
+        return true;
     }
 
     private boolean tryNextLine() {

@@ -57,6 +57,7 @@ import com.github.tvbox.osc.util.HawkUtils;
 import com.github.tvbox.osc.util.JavaUtil;
 import com.github.tvbox.osc.util.LOG;
 import com.github.tvbox.osc.live.LiveCatchup;
+import com.github.tvbox.osc.live.LiveAvailability;
 import com.github.tvbox.osc.live.LiveChannelSwitcher;
 import com.github.tvbox.osc.live.LiveRepository;
 import com.lzy.okgo.OkGo;
@@ -259,6 +260,13 @@ public class LivePlayActivity extends BaseActivity {
         // http://diyp.112114.xyz/
 
         setLoadSir(findViewById(R.id.live_root));
+        failurePanel = findViewById(R.id.playbackNotice);
+        TextView retry = failurePanel.findViewById(R.id.noticeAccept);
+        TextView list = failurePanel.findViewById(R.id.noticeOther);
+        retry.setText(R.string.live_retry_channel);
+        list.setText(R.string.live_open_channels);
+        retry.setOnClickListener(v -> retryChannel());
+        list.setOnClickListener(v -> openFailedChannelList());
         mVideoView = findViewById(R.id.mVideoView);
 
         tvSelectedChannel = findViewById(R.id.tv_selected_channel);
@@ -392,6 +400,10 @@ public class LivePlayActivity extends BaseActivity {
 
     @Override
     public void onBackPressed() {
+        if (failurePanel != null && failurePanel.isShown()) {
+            openFailedChannelList();
+            return;
+        }
         if (tvLeftChannelListLayout.getVisibility() == View.VISIBLE) {
             mHandler.removeCallbacks(mHideChannelListRun);
             mHandler.post(mHideChannelListRun);
@@ -469,6 +481,23 @@ public class LivePlayActivity extends BaseActivity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int keyCode = event.getKeyCode();
+            if (failurePanel != null && failurePanel.isShown()) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    failurePanel.findViewById(keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                            ? R.id.noticeAccept : R.id.noticeOther).requestFocusFromTouch();
+                    return true;
+                }
+                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
+                        || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                    if (event.getRepeatCount() == 0) {
+                        if (failurePanel.findViewById(R.id.noticeOther).hasFocus()) openFailedChannelList();
+                        else retryChannel();
+                    }
+                    return true;
+                }
+                if (keyCode != KeyEvent.KEYCODE_DPAD_DOWN && keyCode != KeyEvent.KEYCODE_DPAD_UP)
+                    return super.dispatchKeyEvent(event);
+            }
             if (keyCode == KeyEvent.KEYCODE_MENU) {
                 showSettingGroup();
             } else if (!isListOrSettingLayoutVisible()) {
@@ -527,8 +556,9 @@ public class LivePlayActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (mVideoView != null) {
+        if (mVideoView != null && !roundEnded) {
             mVideoView.resume();
+            resumeLiveChecks();
         }
     }
 
@@ -542,6 +572,8 @@ public class LivePlayActivity extends BaseActivity {
     @Override
     protected void onPause() {
         super.onPause();
+        cancelStability();
+        mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
         if (mVideoView != null) {
             if (supportsPiPMode()) {
                 if (isInPictureInPictureMode()) {
@@ -586,6 +618,8 @@ public class LivePlayActivity extends BaseActivity {
     }
 
     private void showChannelList() {
+        mHandler.removeCallbacks(showFailure);
+        failurePanel.setVisibility(View.GONE);
         mBack.setVisibility(View.INVISIBLE);
         if (tvBottomLayout.getVisibility() == View.VISIBLE) {
             mHandler.removeCallbacks(mHideChannelInfoRun);
@@ -1019,8 +1053,8 @@ public class LivePlayActivity extends BaseActivity {
 
     //节目播放
     private boolean playChannel(int channelGroupIndex, int liveChannelIndex, boolean changeSource) {
-        if ((channelGroupIndex == currentChannelGroupIndex && liveChannelIndex == currentLiveChannelIndex && !changeSource)
-                || (changeSource && currentLiveChannelItem.getSourceNum() == 1)) {
+        if (!roundEnded && ((channelGroupIndex == currentChannelGroupIndex && liveChannelIndex == currentLiveChannelIndex && !changeSource)
+                || (changeSource && currentLiveChannelItem.getSourceNum() == 1))) {
             showChannelInfo();
             return true;
         }
@@ -1047,6 +1081,10 @@ public class LivePlayActivity extends BaseActivity {
         mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
         mVideoView.release();
         resetCatchupState();
+        cancelStability();
+        failurePanel.setVisibility(View.GONE);
+        roundEnded = false;
+        mHandler.removeCallbacks(showFailure);
         // release() destroys the current player instance. Recreate it for both
         // channel changes and source changes before assigning the new URL.
         livePlayerManager.getLiveChannelPlayer(mVideoView, currentLiveChannelItem.getChannelKey());
@@ -1113,6 +1151,9 @@ public class LivePlayActivity extends BaseActivity {
      */
     private void switchChannelDebounced(int direction) {
         if (!isCurrentLiveChannelValid()) return;
+        failurePanel.setVisibility(View.GONE);
+        cancelStability();
+        mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
         int fromGroup = pendingGroupIndex >= 0 ? pendingGroupIndex : currentChannelGroupIndex;
         int fromChannel = pendingGroupIndex >= 0 ? pendingChannelIndex : currentLiveChannelIndex;
         Integer[] target = getNextChannel(fromGroup, fromChannel, direction);
@@ -1141,7 +1182,11 @@ public class LivePlayActivity extends BaseActivity {
             pendingChannelIndex = -1;
             if (g < 0) return;
             if (g == currentChannelGroupIndex && i == currentLiveChannelIndex) {
-                updateChannelInfoText(currentLiveChannelItem);
+                if (roundEnded) retryChannel();
+                else {
+                    updateChannelInfoText(currentLiveChannelItem);
+                    resumeLiveChecks();
+                }
                 return;
             }
             playChannel(g, i, false);
@@ -1151,7 +1196,7 @@ public class LivePlayActivity extends BaseActivity {
     public void playPreSource() {
         if (!isCurrentLiveChannelValid()) return;
         currentLiveChannelItem.preSource();
-        rememberLiveSourceIndex(currentLiveChannelItem.getSourceIndex());
+        selectLiveSourceIndex(currentLiveChannelItem.getSourceIndex());
         channelSwitcher.onManualSourceChange();
         playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
     }
@@ -1162,7 +1207,7 @@ public class LivePlayActivity extends BaseActivity {
         }
         if (!isCurrentLiveChannelValid()) return;
         currentLiveChannelItem.nextSource();
-        rememberLiveSourceIndex(currentLiveChannelItem.getSourceIndex());
+        selectLiveSourceIndex(currentLiveChannelItem.getSourceIndex());
         channelSwitcher.onManualSourceChange();
         playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
     }
@@ -1173,13 +1218,12 @@ public class LivePlayActivity extends BaseActivity {
      * <p>原实现把该索引写进全局并同步到所有频道——线路序号在不同频道之间
      * 并无对应关系，用户为某个卡顿频道换线路会连带改掉其他所有频道。
      */
-    private void rememberLiveSourceIndex(int sourceIndex) {
+    private void selectLiveSourceIndex(int sourceIndex) {
         if (sourceIndex < 0) sourceIndex = 0;
         if (currentLiveChannelItem == null || currentLiveChannelItem.getSourceNum() <= 0) return;
         int applied = Math.min(sourceIndex, currentLiveChannelItem.getSourceNum() - 1);
         currentLiveChannelItem.setSourceIndex(applied);
-        // 按线路 URL 记忆，合并 / 新增线路后不会错位
-        LiveSourceMemory.rememberUrl(currentLiveChannelItem.getChannelKey(), currentLiveChannelItem.getUrl());
+        // 只在连续稳定播放后由 onLinePlaySuccess 持久化，避免卡顿线路被记住
     }
 
     //显示设置列表
@@ -1286,6 +1330,10 @@ public class LivePlayActivity extends BaseActivity {
 
             @Override
             public void playStateChanged(int playState) {
+                if (activityDestroyed || pendingGroupIndex >= 0 || roundEnded) return;
+                if (playState != VideoView.STATE_PLAYING && playState != VideoView.STATE_BUFFERED) {
+                    cancelStability();
+                }
                 switch (playState) {
                     case VideoView.STATE_IDLE:
                     case VideoView.STATE_PAUSED:
@@ -1311,10 +1359,7 @@ public class LivePlayActivity extends BaseActivity {
                         break;
                     case VideoView.STATE_BUFFERED:
                     case VideoView.STATE_PLAYING:
-                        MonetizationManager.get().trackPlaySuccess("live");
-                        mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
-                        channelSwitcher.onPlaying();
-                        onLinePlaySuccess();
+                        scheduleStablePlayback();
                         // 播放器实例在 setPlayerFactory/切解码器后才创建；此时才是可靠绑定时机
                         bindStatsCollector();
                         break;
@@ -1331,10 +1376,7 @@ public class LivePlayActivity extends BaseActivity {
                         MonetizationManager.get().trackPlayStart("live");
                         // fall through
                     case VideoView.STATE_BUFFERING:
-                        mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
-                        long timeout = LiveChannelSwitcher.timeoutMillis(Hawk.get(HawkConfig.LIVE_CONNECT_TIMEOUT, LiveChannelSwitcher.TIMEOUT_DEFAULT_INDEX));
-                        // 「关」为 0：不做超时换线
-                        if (timeout > 0) mHandler.postDelayed(mConnectTimeoutChangeSourceRun, timeout);
+                        armLiveTimeout();
                         break;
                 }
             }
@@ -1355,18 +1397,135 @@ public class LivePlayActivity extends BaseActivity {
         mVideoView.setProgressManager(null);
     }
 
-    /** 当前线路失败（报错或超时）：换下一条线路；全部线路都失败则提示并停在当前频道 */
-    private final Runnable mConnectTimeoutChangeSourceRun = new Runnable() {
-        @Override
-        public void run() {
-            if (currentLiveChannelItem == null || mVideoView == null) return;
-            if (channelSwitcher.onFailure() == LiveChannelSwitcher.FailAction.ALL_FAILED) {
-                LOG.e("Live channel unavailable on all lines: " + currentLiveChannelItem.getChannelName());
-                Toast.makeText(mContext, getString(R.string.live_channel_unavailable), Toast.LENGTH_LONG).show();
+    private View failurePanel;
+    private boolean failureOffline;
+    private boolean roundEnded;
+    private Runnable stableCheck;
+
+    private final Runnable showFailure = new Runnable() {
+        @Override public void run() {
+            if (!roundEnded || activityDestroyed || currentLiveChannelItem == null || pendingGroupIndex >= 0) return;
+            if (isListOrSettingLayoutVisible()) {
+                mHandler.postDelayed(this, 300);
                 return;
             }
-            currentLiveChannelItem.nextSource();
-            playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
+            mHandler.removeCallbacks(mFocusCurrentChannelAndShowChannelList);
+            tvBottomLayout.setVisibility(View.INVISIBLE);
+            mBack.setVisibility(View.INVISIBLE);
+            ((TextView) failurePanel.findViewById(R.id.noticeTitle)).setText(currentLiveChannelItem.getChannelName());
+            ((TextView) failurePanel.findViewById(R.id.noticeMessage)).setText(failureOffline
+                    ? getString(R.string.live_network_down)
+                    : getString(R.string.live_lines_failed, channelSwitcher.attempts(), currentLiveChannelItem.getSourceNum()));
+            failurePanel.setVisibility(View.VISIBLE);
+            failurePanel.findViewById(R.id.noticeAccept).requestFocusFromTouch();
+        }
+    };
+
+    private void armLiveTimeout() {
+        long timeout = LiveChannelSwitcher.timeoutMillis(Hawk.get(HawkConfig.LIVE_CONNECT_TIMEOUT,
+                LiveChannelSwitcher.TIMEOUT_DEFAULT_INDEX));
+        mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
+        // 「关」为 0：不做超时换线
+        if (timeout > 0) mHandler.postDelayed(mConnectTimeoutChangeSourceRun, timeout);
+    }
+
+    private void resumeLiveChecks() {
+        if (roundEnded || currentLiveChannelItem == null || mVideoView == null) return;
+        int state = mVideoView.getCurrentPlayState();
+        if (state == VideoView.STATE_BUFFERING || state == VideoView.STATE_PREPARING) armLiveTimeout();
+        else if (state == VideoView.STATE_PLAYING || state == VideoView.STATE_BUFFERED) scheduleStablePlayback();
+    }
+
+    private void cancelStability() {
+        if (stableCheck != null) mHandler.removeCallbacks(stableCheck);
+        stableCheck = null;
+        channelSwitcher.interrupted();
+    }
+
+    /** 连续稳定播放满 5 秒且真出帧才算成功，之后才记忆线路并清除不可用标记。 */
+    private void scheduleStablePlayback() {
+        if (stableCheck != null || playSucceeded || isSHIYI || currentLiveChannelItem == null) return;
+        if (!mVideoView.hasRenderedOutput()) armLiveTimeout();
+        stableCheck = new Runnable() {
+            @Override public void run() {
+                if (stableCheck != this || activityDestroyed || roundEnded || mVideoView == null) return;
+                int state = mVideoView.getCurrentPlayState();
+                if (state != VideoView.STATE_PLAYING && state != VideoView.STATE_BUFFERED) {
+                    cancelStability();
+                    return;
+                }
+                if (!mVideoView.isPlaying() || !mVideoView.hasRenderedOutput()) {
+                    channelSwitcher.interrupted();
+                    mHandler.postDelayed(this, 250);
+                    return;
+                }
+                mHandler.removeCallbacks(mConnectTimeoutChangeSourceRun);
+                long now = android.os.SystemClock.elapsedRealtime();
+                channelSwitcher.playingSince(now);
+                if (!channelSwitcher.stable(now)) {
+                    mHandler.postDelayed(this, LiveChannelSwitcher.STABLE_MS);
+                    return;
+                }
+                stableCheck = null;
+                channelSwitcher.onPlaying();
+                MonetizationManager.get().trackPlaySuccess("live");
+                onLinePlaySuccess();
+                LiveAvailability.recovered(currentLiveChannelItem.getChannelKey());
+                refreshChannelBadge();
+            }
+        };
+        mHandler.post(stableCheck);
+    }
+
+    private void refreshChannelBadge() {
+        if (liveChannelItemAdapter == null) return;
+        int index = liveChannelItemAdapter.getData().indexOf(currentLiveChannelItem);
+        if (index >= 0) liveChannelItemAdapter.notifyItemChanged(index);
+    }
+
+    private void retryChannel() {
+        if (currentLiveChannelItem == null) return;
+        channelSwitcher.resetForChannel(currentLiveChannelItem.getSourceNum());
+        startPlayback();
+    }
+
+    private void openFailedChannelList() {
+        mHandler.removeCallbacks(showFailure);
+        failurePanel.setVisibility(View.GONE);
+        tvBottomLayout.setVisibility(View.INVISIBLE);
+        if (tvLeftChannelListLayout.getVisibility() != View.VISIBLE) showChannelList();
+    }
+
+    private boolean offline() {
+        android.net.ConnectivityManager manager = (android.net.ConnectivityManager)
+                getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) return false;
+        android.net.NetworkInfo info = manager.getActiveNetworkInfo();
+        return info == null || !info.isConnected();
+    }
+
+    /** 当前线路失败（报错或超时）：换下一条线路；全部线路失败则记忆并弹出失败面板。 */
+    private final Runnable mConnectTimeoutChangeSourceRun = new Runnable() {
+        @Override public void run() {
+            if (roundEnded || activityDestroyed || pendingGroupIndex >= 0
+                    || currentLiveChannelItem == null || mVideoView == null) return;
+            cancelStability();
+            boolean disconnected = offline();
+            if (!disconnected && channelSwitcher.onFailure() == LiveChannelSwitcher.FailAction.NEXT_SOURCE) {
+                currentLiveChannelItem.nextSource();
+                playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
+                return;
+            }
+            roundEnded = true;
+            mVideoView.release();
+            if (!disconnected && !isSHIYI) {
+                LiveAvailability.failed(currentLiveChannelItem.getChannelKey());
+                refreshChannelBadge();
+            }
+            failureOffline = disconnected;
+            LOG.e("Live channel unavailable on all lines: " + currentLiveChannelItem.getChannelName());
+            mHandler.removeCallbacks(showFailure);
+            mHandler.post(showFailure);
         }
     };
 
@@ -1815,7 +1974,7 @@ public class LivePlayActivity extends BaseActivity {
         switch (settingGroupIndex) {
             case SETTING_GROUP_LINE:
                 currentLiveChannelItem.setSourceIndex(position);
-                rememberLiveSourceIndex(position);
+                selectLiveSourceIndex(position);
                 channelSwitcher.onManualSourceChange();
                 playChannel(currentChannelGroupIndex, currentLiveChannelIndex, true);
                 break;

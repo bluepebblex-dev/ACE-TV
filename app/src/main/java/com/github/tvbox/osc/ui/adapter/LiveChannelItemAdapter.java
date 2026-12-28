@@ -1,6 +1,5 @@
 package com.github.tvbox.osc.ui.adapter;
 
-import android.graphics.Color;
 import android.widget.TextView;
 
 import com.chad.library.adapter.base.BaseQuickAdapter;
@@ -32,17 +31,17 @@ public class LiveChannelItemAdapter extends BaseQuickAdapter<LiveChannelItem, Ba
         tvChannel.setText(item.getChannelName());
         int channelIndex = item.getChannelIndex();
         holder.itemView.setActivated(channelIndex == selectedChannelIndex);
-        if (channelIndex == selectedChannelIndex && channelIndex != focusedChannelIndex) {
-            // takagen99: Added Theme Color
-//            tvChannelNum.setTextColor(mContext.getResources().getColor(R.color.color_theme));
-//            tvChannel.setTextColor(mContext.getResources().getColor(R.color.color_theme));
-            tvChannelNum.setTextColor(((BaseActivity) mContext).getThemeColor());
-            tvChannel.setTextColor(((BaseActivity) mContext).getThemeColor());
-        }
-        else{
-            tvChannelNum.setTextColor(mContext.getResources().getColor(R.color.st_text_secondary));
-            tvChannel.setTextColor(mContext.getResources().getColor(R.color.st_text_primary));
-        }
+        boolean unavailable = com.github.tvbox.osc.live.LiveAvailability.unavailable(item.getChannelKey());
+        boolean focused = channelIndex == focusedChannelIndex;
+        int color = focused ? mContext.getResources().getColor(R.color.st_on_accent)
+                : unavailable ? mContext.getResources().getColor(R.color.st_text_secondary)
+                : channelIndex == selectedChannelIndex ? ((BaseActivity) mContext).getThemeColor()
+                : mContext.getResources().getColor(R.color.st_text_primary);
+        tvChannelNum.setTextColor(color);
+        tvChannel.setTextColor(color);
+        TextView status = holder.getView(R.id.liveUnavailable);
+        status.setTextColor(color);
+        status.setVisibility(unavailable ? android.view.View.VISIBLE : android.view.View.GONE);
     }
 
     public void setSelectedChannelIndex(int selectedChannelIndex) {

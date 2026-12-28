@@ -47,4 +47,8 @@
         android:singleLine="true"
         android:textColor="@color/st_text_primary"
         android:textSize="@dimen/st_text_body" />
+    <TextView android:id="@+id/liveUnavailable" android:layout_width="wrap_content"
+        android:layout_height="wrap_content" android:layout_gravity="center_vertical"
+        android:paddingRight="10mm" android:text="@string/live_unavailable_short"
+        android:textSize="@dimen/st_text_caption" android:visibility="gone"/>
 </LinearLayout>

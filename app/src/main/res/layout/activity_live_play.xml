@@ -718,4 +718,6 @@
             android:src="@drawable/v_back" />
     </LinearLayout>
 
+    <include layout="@layout/layout_playback_notice" android:layout_gravity="center"
+        android:layout_width="600mm" android:layout_height="wrap_content" android:visibility="gone" />
 </FrameLayout>

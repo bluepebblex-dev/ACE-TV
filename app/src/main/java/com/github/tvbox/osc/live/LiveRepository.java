@@ -278,6 +278,32 @@ public final class LiveRepository {
         return readRaw(R.raw.user_result);
     }
 
+    /** 远程清单只做增补合并（保留已缓存分组、请求头和备用线路），同目录原子替换；坏清单走下一个镜像。 */
+    public void updateRemote(final String incoming, final Runnable accepted, final Runnable rejected) {
+        executor.execute(() -> {
+            File cache = new File(App.getInstance().getFilesDir(), REMOTE_LIVE_CACHE_FILE);
+            File temp = new File(cache.getPath() + ".tmp");
+            try {
+                String merged = LiveCatalog.merge(readRemoteLive(), incoming);
+                if (merged == null) {
+                    mainHandler.post(rejected);
+                    return;
+                }
+                try (FileOutputStream output = new FileOutputStream(temp)) {
+                    output.write(merged.getBytes("UTF-8"));
+                    output.getFD().sync();
+                }
+                android.system.Os.rename(temp.getPath(), cache.getPath());
+                markStale();
+                mainHandler.post(accepted);
+            } catch (Exception failure) {
+                temp.delete();
+                LOG.e("Remote live cache merge failed: " + failure.getMessage());
+                mainHandler.post(rejected);
+            }
+        });
+    }
+
     private static String normalizeLiveUrl(String url) {
         String normalized = url;
         if (normalized.startsWith("file://")) {

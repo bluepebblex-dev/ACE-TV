@@ -1,0 +1,5 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/st_scrim_strong"/>
+    <stroke android:width="1mm" android:color="@color/st_card_stroke"/>
+    <corners android:radius="@dimen/st_radius_poster_large"/>
+</shape>

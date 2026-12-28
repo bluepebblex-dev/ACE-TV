@@ -31,6 +31,24 @@ public final class LiveChannelSwitcher {
 
     private int sourceCount = 0;
     private int triedSources = 0;
+    private long started = -1;
+    public static final long STABLE_MS = 5000L;
+
+    public void interrupted() {
+        started = -1;
+    }
+
+    public void playingSince(long now) {
+        if (started < 0) started = now;
+    }
+
+    public boolean stable(long now) {
+        return started >= 0 && now - started >= STABLE_MS;
+    }
+
+    public int attempts() {
+        return triedSources;
+    }
 
     private LiveChannelSwitcher() {
     }
@@ -109,6 +127,7 @@ public final class LiveChannelSwitcher {
     /** 换台（手动或自动）后调用：重新开始计数 */
     public void resetForChannel(int sourceCount) {
         this.sourceCount = Math.max(sourceCount, 0);
+        interrupted();
         this.triedSources = 0;
     }
 
@@ -119,11 +138,13 @@ public final class LiveChannelSwitcher {
 
     /** 用户手动换线：从新线路开始重新计数 */
     public void onManualSourceChange() {
+        interrupted();
         triedSources = 0;
     }
 
     /** 当前线路失败（报错或超时） */
     public FailAction onFailure() {
+        interrupted();
         triedSources++;
         if (sourceCount <= 1 || triedSources >= sourceCount) {
             return FailAction.ALL_FAILED;
