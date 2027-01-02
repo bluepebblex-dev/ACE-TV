@@ -148,18 +148,9 @@ public final class MangaActivity extends Activity {
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         adapter = new ComicAdapter();
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener((parent, v, pos, id) -> {
-            MangaModels.Comic c = adapter.getItem(pos);
-            if (c != null) {
-                Intent i = new Intent(this, MangaDetailActivity.class);
-                i.putExtra("sourceKey", c.sourceKey);
-                i.putExtra("comicId", c.id);
-                i.putExtra("title", c.displayTitle());
-                i.putExtra("cover", c.cover);
-                i.putExtra("description", c.description);
-                startActivity(i);
-            }
-        });
+        // 不依赖 GridView 的 onItemClickListener：实测部分 TV ROM 上触摸/焦点均不触发，
+        // 改为卡片自带点击监听（getView 里挂），遥控器 OK 与触摸都走同一条路。
+        // grid.setOnItemClickListener 保留给可能存在的旧路径。
         content.addView(grid, new FrameLayout.LayoutParams(-1, -1));
 
         sourcePanel = new ScrollView(this);
@@ -281,6 +272,10 @@ public final class MangaActivity extends Activity {
         sectionIndex = i;
         comics = sections.get(i).comics;
         adapter.notifyDataSetChanged();
+        grid.post(() -> {
+            if (!isFinishing() && grid.getChildCount() > 0 && grid.findFocus() == null)
+                grid.getChildAt(0).requestFocus();
+        });
         renderSectionBar();
         if (tab == TAB_EXPLORE && comics.isEmpty()) setStatus("当前分区无结果，试试切换漫画源", true);
     }
@@ -448,6 +443,19 @@ public final class MangaActivity extends Activity {
         showSourcePanel();
     }
 
+    private void openComic(int pos) {
+        if (pos < 0 || pos >= comics.size()) return;
+        MangaModels.Comic c = comics.get(pos);
+        if (c == null) return;
+        Intent i = new Intent(this, MangaDetailActivity.class);
+        i.putExtra("sourceKey", c.sourceKey);
+        i.putExtra("comicId", c.id);
+        i.putExtra("title", c.displayTitle());
+        i.putExtra("cover", c.cover);
+        i.putExtra("description", c.description);
+        startActivity(i);
+    }
+
     // ------------------------------------------------------------------
     // 漫画卡片 Adapter
     // ------------------------------------------------------------------
@@ -487,6 +495,8 @@ public final class MangaActivity extends Activity {
                 name = (TextView) card.getChildAt(1);
             }
             MangaModels.Comic c = getItem(pos);
+            card.setTag(pos);
+            card.setOnClickListener(v -> openComic((Integer) v.getTag()));
             name.setText(c.displayTitle());
             if (cover != null && !TextUtils.isEmpty(c.cover)) {
                 Glide.with(MangaActivity.this).load(c.cover)

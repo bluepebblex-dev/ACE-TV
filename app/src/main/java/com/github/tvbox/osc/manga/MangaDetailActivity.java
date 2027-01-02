@@ -120,7 +120,7 @@ public final class MangaDetailActivity extends Activity {
         grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
         adapter = new ChapterAdapter();
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener((p, v, pos, id) -> openChapter(shown.get(pos)));
+        // 同漫画首页：章节按钮直接挂 click，不依赖 GridView onItemClick
         root.addView(grid, new LinearLayout.LayoutParams(-1, -1));
     }
 
@@ -135,7 +135,9 @@ public final class MangaDetailActivity extends Activity {
         setStatus("正在加载漫画详情与章节…");
         new Thread(() -> {
             try {
+                android.util.Log.d("MangaDetail", "loadDetail start " + sourceKey + " / " + comicId);
                 details = MangaService.get().detail(sourceKey, comicId);
+                android.util.Log.d("MangaDetail", "loadDetail ok title=" + details.title + " chapters=" + details.chapters.size());
                 runOnUiThread(() -> {
                     if (!TextUtils.isEmpty(details.title)) titleView.setText(details.title);
                     comicStub = new MangaModels.Comic();
@@ -152,6 +154,7 @@ public final class MangaDetailActivity extends Activity {
                     grid.requestFocus();
                 });
             } catch (Exception e) {
+                android.util.Log.w("MangaDetail", "loadDetail FAILED", e);
                 runOnUiThread(() -> setStatus("详情加载失败: " + e.getMessage()));
             }
         }).start();
@@ -200,6 +203,10 @@ public final class MangaDetailActivity extends Activity {
         for (MangaModels.Chapter c : details.chapters) if (c.group.equals(g)) shown.add(c);
         if (reverse) Collections.reverse(shown);
         adapter.notifyDataSetChanged();
+        grid.post(() -> {
+            if (!isFinishing() && grid.getChildCount() > 0 && grid.findFocus() == null)
+                grid.getChildAt(0).requestFocus();
+        });
     }
 
     private void setupContinue() {
@@ -256,6 +263,11 @@ public final class MangaDetailActivity extends Activity {
             MangaModels.Chapter c = shown.get(pos);
             v.setText(c.display());
             v.setGravity(Gravity.CENTER);
+            v.setTag(pos);
+            v.setOnClickListener(vv -> {
+                int p = (Integer) vv.getTag();
+                if (p >= 0 && p < shown.size()) openChapter(shown.get(p));
+            });
             return v;
         }
     }
