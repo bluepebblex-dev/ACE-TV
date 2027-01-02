@@ -20,9 +20,9 @@ public class UpdateDownloaderTest {
 
     @Test
     public void verifySha256MatchesValidFileAndRejectsMismatch() throws Exception {
-        File tmp = File.createTempFile("summertv-update-test", ".apk");
+        File tmp = File.createTempFile("acetv-update-test", ".apk");
         try {
-            byte[] payload = "SummerTV-InAppUpdate-TestPayload-v1.0.26".getBytes("UTF-8");
+            byte[] payload = "ACETV-InAppUpdate-TestPayload-v1.0.26".getBytes("UTF-8");
             try (FileOutputStream fos = new FileOutputStream(tmp)) {
                 fos.write(payload);
             }
@@ -46,7 +46,7 @@ public class UpdateDownloaderTest {
         info.versionCode = 27;
         info.apks = new HashMap<>();
         UpdateInfo.Asset a = new UpdateInfo.Asset();
-        a.url = "https://github.com/10000ge10000/Summer-Tv/releases/download/v1.0.27/SummerTV-v1.0.27-universal.apk";
+        a.url = "https://github.com/bluepebblex-dev/ACE-TV/releases/download/v1.0.27/AceTV-v1.0.27-universal.apk";
         a.sha256 = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         info.apks.put("universalGenericNormal", a);
 
@@ -64,8 +64,8 @@ public class UpdateDownloaderTest {
 
     @Test
     public void resolveUpdateDirUsesExternalCacheBelowApi24AndInternalOnApi24Plus() throws Exception {
-        Path internal = Files.createTempDirectory("summertv-internal-cache");
-        Path external = Files.createTempDirectory("summertv-external-cache");
+        Path internal = Files.createTempDirectory("acetv-internal-cache");
+        Path external = Files.createTempDirectory("acetv-external-cache");
         try {
             File dirApi21 = UpdateDownloader.resolveUpdateDir(internal.toFile(), external.toFile(), 21);
             assertEquals(new File(external.toFile(), "updates").getCanonicalPath(), dirApi21.getCanonicalPath());
@@ -83,11 +83,11 @@ public class UpdateDownloaderTest {
 
     @Test
     public void legacyPrivateFallbackGrantsWorldExecuteAndReadPermissions() throws Exception {
-        Path internal = Files.createTempDirectory("summertv-priv-cache");
+        Path internal = Files.createTempDirectory("acetv-priv-cache");
         try {
             File updatesDir = new File(internal.toFile(), "updates");
             assertTrue(updatesDir.mkdirs());
-            File apk = new File(updatesDir, "SummerTV-update-27.apk");
+            File apk = new File(updatesDir, "ACETV-update-27.apk");
             try (FileOutputStream fos = new FileOutputStream(apk)) {
                 fos.write("apk".getBytes("UTF-8"));
             }
@@ -119,7 +119,7 @@ public class UpdateDownloaderTest {
 
     @Test
     public void pendingInstallStateTracksAndClearsProperly() throws Exception {
-        File tmp = File.createTempFile("summertv-pending", ".apk");
+        File tmp = File.createTempFile("acetv-pending", ".apk");
         try {
             UpdateManager.clearPendingInstall();
             assertFalse(UpdateManager.hasPendingInstall());
@@ -140,8 +140,8 @@ public class UpdateDownloaderTest {
 
     @Test
     public void resolveUpdateDirFallsBackWhenExternalCacheNotWritable() throws Exception {
-        Path internal = Files.createTempDirectory("summertv-internal-ro");
-        Path external = Files.createTempDirectory("summertv-external-ro");
+        Path internal = Files.createTempDirectory("acetv-internal-ro");
+        Path external = Files.createTempDirectory("acetv-external-ro");
         File extUpdates = new File(external.toFile(), "updates");
         assertTrue(extUpdates.mkdirs());
         try {

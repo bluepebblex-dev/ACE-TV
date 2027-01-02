@@ -155,7 +155,7 @@ public final class UpdateDownloader {
 
     public static File getTargetApkFile(Context context, int versionCode) {
         File dir = resolveUpdateDir(context.getCacheDir(), context.getExternalCacheDir(), Build.VERSION.SDK_INT);
-        return new File(dir, "SummerTV-update-" + versionCode + ".apk");
+        return new File(dir, "ACETV-update-" + versionCode + ".apk");
     }
 
     public static DownloadHandle download(final Context context, final UpdateInfo info, final Callback callback) {
