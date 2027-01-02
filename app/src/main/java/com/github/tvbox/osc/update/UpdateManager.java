@@ -56,6 +56,7 @@ public final class UpdateManager {
 
     /** 进入首页时静默检查，只有发现新版本才提示 */
     public static void checkOnHome(final Activity activity) {
+        if (!AppUpdates.ENABLED) return; // 升级功能已停用
         if (activity == null || activity.isFinishing() || promptedThisSession || autoCheckStarted) return;
         if (!com.github.tvbox.osc.ui.dialog.DisclaimerDialog.isAccepted()) return;
         String endpoint = activity.getString(R.string.update_check_url);
@@ -79,6 +80,10 @@ public final class UpdateManager {
     /** 关于页"检查更新"：手动触发，无更新或失败时给出提示 */
     public static void checkManually(final Activity activity) {
         if (activity == null || activity.isFinishing()) return;
+        if (!AppUpdates.ENABLED) { // 升级功能已停用，直接按"已是最新"处理
+            Toast.makeText(activity, R.string.update_latest, Toast.LENGTH_SHORT).show();
+            return;
+        }
         String endpoint = activity.getString(R.string.update_check_url);
         Toast.makeText(activity, R.string.update_checking, Toast.LENGTH_SHORT).show();
         UpdateChecker.check(endpoint == null ? null : endpoint.trim(), new UpdateChecker.Callback() {
