@@ -69,7 +69,10 @@ public class ApiConfig {
     private static final String[] REMOTE_LIVE_URLS = {
             "https://raw.githubusercontent.com/10000ge10000/iptv-api/refs/heads/master/output/user_result.m3u",
             "https://cdn.jsdelivr.net/gh/10000ge10000/iptv-api@master/output/user_result.m3u",
-            "https://fastly.jsdelivr.net/gh/10000ge10000/iptv-api@master/output/user_result.m3u"
+            "https://fastly.jsdelivr.net/gh/10000ge10000/iptv-api@master/output/user_result.m3u",
+            // Gitee 直连兜底：raw.githubusercontent 国内直连被墙、jsdelivr 不稳，手机无代理时靠这两份央视+卫视列表
+            "https://gitee.com/idsdqr/iptv/raw/master/%E7%94%B5%E8%A7%86%E7%9B%B4%E6%92%AD.m3u",
+            "https://gitee.com/qqyywb/250321/raw/master/live.m3u"
     };
     private static final AtomicBoolean REMOTE_LIVE_UPDATE_RUNNING = new AtomicBoolean(false);
     private static ApiConfig instance;
