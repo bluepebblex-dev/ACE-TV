@@ -30,10 +30,30 @@ public final class MangaService {
         try {
             rt = new MangaJSRuntime(key, js, MangaStore.get());
             runtimes.put(key, rt);
+            applySourceDefaults(key);
             return rt;
         } catch (Exception e) {
             throw new RuntimeException("初始化漫画源 " + key + " 失败: " + e.getMessage(), e);
         }
+    }
+
+    /** manga_dex 默认压缩图（data-saver 体积小、加载快），用户可在阅读器切换为原图覆盖 */
+    private void applySourceDefaults(String key) {
+        if ("manga_dex".equals(key) && MangaStore.get().loadSetting(key, "image_quality") == null) {
+            MangaStore.get().saveSetting(key, "image_quality", "\"Compressed\"");
+        }
+    }
+
+    public String imageQuality(String sourceKey) {
+        String v = MangaStore.get().loadSetting(sourceKey, "image_quality");
+        Object parsed = toObj(v);
+        if (parsed instanceof String) v = (String) parsed;
+        if (v != null && !v.isEmpty() && !"null".equals(v)) return v;
+        return "manga_dex".equals(sourceKey) ? "Compressed" : "Original";
+    }
+
+    public void setImageQuality(String sourceKey, String quality) {
+        MangaStore.get().saveSetting(sourceKey, "image_quality", JSONObject.quote(quality));
     }
 
     public void resetRuntime(String key) {
@@ -52,7 +72,9 @@ public final class MangaService {
         List<MangaModels.SourceEntry> enabled = MangaSourceIndex.enabledEntries(false);
         List<MangaModels.SourceEntry> out = new ArrayList<>();
         for (MangaModels.SourceEntry e : enabled) if (e.key.equals(preferred)) { out.add(e); break; }
-        for (MangaModels.SourceEntry e : enabled) if (!e.key.equals(preferred)) out.add(e);
+        // 首选源之后：自定义源优先，其次按 preferredOrder 的官方源
+        for (MangaModels.SourceEntry e : enabled) if (!e.key.equals(preferred) && e.custom) out.add(e);
+        for (MangaModels.SourceEntry e : enabled) if (!e.key.equals(preferred) && !e.custom) out.add(e);
         return out;
     }
 
@@ -185,8 +207,9 @@ public final class MangaService {
     /** 返回 [List<Comic>, Integer maxPage] */
     public Object[] search(String key, String keyword, int page) {
         MangaJSRuntime rt = runtime(key);
+        List<String> opts = rt.searchDefaultOptions();
         String raw;
-        try { raw = rt.search(keyword, Collections.emptyList(), page); }
+        try { raw = rt.search(keyword, opts, page); }
         catch (Exception e) { throw new RuntimeException("搜索失败: " + shortError(e), e); }
         Object[] r = MangaModels.comicPage(toObj(raw), key);
         if (((List<?>) r[0]).isEmpty()) throw new RuntimeException("插件无结果: search");
@@ -225,12 +248,70 @@ public final class MangaService {
     }
 
     public MangaModels.Page imageConfig(String key, String url) {
+        return imageConfig(key, url, "", "");
+    }
+
+    public MangaModels.Page imageConfig(String key, String url, String comicId, String epId) {
         try {
-            String raw = runtime(key).imageConfig(url);
+            String raw = runtime(key).imageConfig(url, comicId, epId);
             return MangaModels.imageConfig(toObj(raw), url);
         } catch (Exception e) {
             return new MangaModels.Page(url, null);
         }
+    }
+
+    /** 少数插件没给页面图 onImageLoad，但 CDN 有防盗链（如 goda 需站点 Referer），宿主补默认头 */
+    public static Map<String, String> imageDefaultHeaders(String sourceKey) {
+        Map<String, String> h = new HashMap<>();
+        if ("goda".equals(sourceKey)) {
+            h.put("Referer", "https://godamh.com/");
+            h.put("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:144.0) Gecko/20100101 Firefox/144.0");
+        }
+        return h;
+    }
+
+    /** 给页面补宿主默认防盗链头（不覆盖插件已有头） */
+    public static MangaModels.Page withDefaultHeaders(String sourceKey, MangaModels.Page p) {
+        if (p == null || p.url == null || p.url.isEmpty()) return p;
+        Map<String, String> defaults = imageDefaultHeaders(sourceKey);
+        if (defaults.isEmpty()) return p;
+        Map<String, String> merged = new HashMap<>(defaults);
+        if (p.headers != null) merged.putAll(p.headers);
+        p.headers = merged;
+        return p;
+    }
+
+    /** 取图片回退链（onImageLoad 首项 + onLoadFailed 展开项），并补宿主默认防盗链头 */
+    public List<MangaModels.Page> imageConfigChain(String sourceKey, String url,
+                                                   String comicId, String epId) {
+        List<MangaModels.Page> out = new ArrayList<>();
+        try {
+            org.json.JSONArray arr = runtime(sourceKey).imageConfigChain(url, comicId, epId);
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String u = o.optString("url", "");
+                if (u == null || u.isEmpty()) continue;
+                Map<String, String> headers = MangaModels.stringMap(o.opt("headers"));
+                MangaModels.Page p = new MangaModels.Page(u, headers);
+                out.add(withDefaultHeaders(sourceKey, p));
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** 封面/缩略图请求头：优先 comic.onThumbnailLoad(url)，否则用宿主默认头 */
+    public Map<String, String> thumbnailHeaders(String sourceKey, String url) {
+        Map<String, String> headers = new HashMap<>();
+        if (sourceKey == null || sourceKey.isEmpty()) return headers;
+        try {
+            JSONObject cfg = runtime(sourceKey).thumbnailConfig(url);
+            headers = MangaModels.stringMap(cfg.opt("headers"));
+        } catch (Exception ignored) {}
+        for (Map.Entry<String, String> e : imageDefaultHeaders(sourceKey).entrySet()) {
+            if (!headers.containsKey(e.getKey())) headers.put(e.getKey(), e.getValue());
+        }
+        return headers;
     }
 
     private static Object toObj(String json) {

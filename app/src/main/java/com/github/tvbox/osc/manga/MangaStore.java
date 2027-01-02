@@ -96,6 +96,10 @@ public final class MangaStore {
     // 源启停 / 自定义源
     // ------------------------------------------------------------------
 
+    public boolean hasSourceEnabled(String key) {
+        return prefs.contains("src_on_" + key);
+    }
+
     public boolean getSourceEnabled(String key) {
         return prefs.getBoolean("src_on_" + key, true);
     }

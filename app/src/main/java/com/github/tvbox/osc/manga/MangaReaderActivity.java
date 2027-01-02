@@ -348,7 +348,7 @@ public final class MangaReaderActivity extends Activity {
         if (!fitScreen) singleScroll.scrollTo(0, 0);
         final MangaModels.Page p = pages.get(idx);
         final ImageView target = fitScreen ? singleImage : originImage;
-        MangaUI.loadImage(this, target, p, sourceKey, () -> runOnUiThread(() -> {
+        MangaUI.loadImage(this, target, p, sourceKey, comicId, epId, () -> runOnUiThread(() -> {
             if (pageIndex != idx || mode != MODE_SINGLE) return;
             loading = false;
             setOverlay(singleLoading, false, null);
@@ -368,7 +368,7 @@ public final class MangaReaderActivity extends Activity {
         final int second = pageIndex + 1;
         setOverlay(leftLoading, true, "第 " + (first + 1) + " 页加载中…");
         leftImage.setImageDrawable(null);
-        MangaUI.loadImage(this, leftImage, pages.get(first), sourceKey, () -> runOnUiThread(() -> {
+        MangaUI.loadImage(this, leftImage, pages.get(first), sourceKey, comicId, epId, () -> runOnUiThread(() -> {
             if (pageIndex != first || mode != MODE_DOUBLE) return;
             setOverlay(leftLoading, false, null);
             loading = false;
@@ -378,7 +378,7 @@ public final class MangaReaderActivity extends Activity {
         if (second < pages.size()) {
             setOverlay(rightLoading, true, "第 " + (second + 1) + " 页加载中…");
             rightImage.setImageDrawable(null);
-            MangaUI.loadImage(this, rightImage, pages.get(second), sourceKey, () ->
+            MangaUI.loadImage(this, rightImage, pages.get(second), sourceKey, comicId, epId, () ->
                     runOnUiThread(() -> {
                         if (pageIndex != first || mode != MODE_DOUBLE) return;
                         setOverlay(rightLoading, false, null);
@@ -406,7 +406,7 @@ public final class MangaReaderActivity extends Activity {
             final LinearLayout ov = loadingOverlay();
             setOverlay(ov, true, "第 " + (idx + 1) + " 张图加载中…");
             longList.addView(ov, new LinearLayout.LayoutParams(-1, MangaUI.dp(this, 320)));
-            MangaUI.loadImage(this, iv, pages.get(idx), sourceKey, () ->
+            MangaUI.loadImage(this, iv, pages.get(idx), sourceKey, comicId, epId, () ->
                     runOnUiThread(() -> setOverlay(ov, false, null)));
         }
     }

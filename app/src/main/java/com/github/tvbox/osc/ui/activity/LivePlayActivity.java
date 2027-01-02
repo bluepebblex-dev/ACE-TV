@@ -139,6 +139,8 @@ public class LivePlayActivity extends BaseActivity {
 
     // Bottom Channel View
     private LinearLayout tvBottomLayout;
+    private View liveStatsBtn;              // 底部控制栏 ⓘ 影片信息开关
+    private long mOkDownTime = 0;           // 长按 OK 切统计浮层（短按仍开频道列表）
     private ImageView tv_logo;
     private TextView tv_sys_time;
     private TextView tv_size;
@@ -288,6 +290,14 @@ public class LivePlayActivity extends BaseActivity {
         // Bottom Info
         tvBottomLayout = findViewById(R.id.tvBottomLayout);
         tvBottomLayout.setVisibility(View.INVISIBLE);
+        // ⓘ 影片信息开关：底部控制栏里，遥控器可聚焦；点击直接切统计浮层
+        liveStatsBtn = findViewById(R.id.live_stats_btn);
+        if (liveStatsBtn != null) {
+            liveStatsBtn.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { toggleStatsOverlay(); }
+            });
+            liveStatsBtn.setAlpha(com.github.tvbox.osc.player.PlaybackStatsCollector.enabled() ? 1f : 0.55f);
+        }
         tv_channelname = findViewById(R.id.tv_channel_name);  //底部名称
         tv_channelnum = findViewById(R.id.tv_channel_number); //底部数字
         tv_logo = findViewById(R.id.tv_logo);
@@ -500,6 +510,10 @@ public class LivePlayActivity extends BaseActivity {
             }
             if (keyCode == KeyEvent.KEYCODE_MENU) {
                 showSettingGroup();
+            } else if (keyCode == KeyEvent.KEYCODE_INFO) {
+                // 遥控器「信息」键：直接切播放统计浮层，与底部控制栏 ⓘ 同效
+                toggleStatsOverlay();
+                return true;
             } else if (!isListOrSettingLayoutVisible()) {
                 switch (keyCode) {
                     case KeyEvent.KEYCODE_DPAD_UP:
@@ -532,7 +546,11 @@ public class LivePlayActivity extends BaseActivity {
                     case KeyEvent.KEYCODE_DPAD_CENTER:
                     case KeyEvent.KEYCODE_ENTER:
                     case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-                        showChannelList();
+                        if (liveStatsBtn != null && liveStatsBtn.hasFocus()) {
+                            // 焦点落在底部控制栏 ⓘ 上时，OK 键交给按钮处理
+                            return super.dispatchKeyEvent(event);
+                        }
+                        if (event.getRepeatCount() == 0) mOkDownTime = event.getEventTime();
                         break;
                     default:
                         if (keyCode >= KeyEvent.KEYCODE_0 && keyCode <= KeyEvent.KEYCODE_9) {
@@ -546,6 +564,22 @@ public class LivePlayActivity extends BaseActivity {
                 }
             }
         } else if (event.getAction() == KeyEvent.ACTION_UP) {
+            int keyCode = event.getKeyCode();
+            if (mOkDownTime > 0 && (keyCode == KeyEvent.KEYCODE_DPAD_CENTER
+                    || keyCode == KeyEvent.KEYCODE_ENTER
+                    || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) {
+                long held = event.getEventTime() - mOkDownTime;
+                mOkDownTime = 0;
+                if (held >= 500) {
+                    // 长按 OK：切播放统计浮层；短按仍照常打开频道列表
+                    toggleStatsOverlay();
+                    return true;
+                }
+                if (!isListOrSettingLayoutVisible()) {
+                    showChannelList();
+                    return true;
+                }
+            }
         }
         return super.dispatchKeyEvent(event);
     }
@@ -2226,6 +2260,7 @@ public class LivePlayActivity extends BaseActivity {
         if (statsOverlay != null) statsOverlay.setEnabled(on);
         if (on) bindStatsCollector(); // 播放中才开浮层：此刻必须立即绑定，否则永远空框
         if (controller != null) controller.setStatsButtonState(on);
+        if (liveStatsBtn != null) liveStatsBtn.setAlpha(on ? 1f : 0.55f);
         android.widget.Toast.makeText(this,
                 on ? R.string.play_stats_shown : R.string.play_stats_hidden,
                 android.widget.Toast.LENGTH_SHORT).show();

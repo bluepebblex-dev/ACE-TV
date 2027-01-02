@@ -30,12 +30,25 @@ public final class MangaSourceIndex {
     };
     private static final String INDEX_CACHE_KEY = "manga:index";
     private static final Set<String> BLOCKED_KEYS = new HashSet<>(Arrays.asList(
-        "nhentai", "ehentai", "jm", "hitomi", "mh18", "wnacg", "hcomic", "hot_manga", "picacg"
+        "nhentai", "ehentai", "jm", "hitomi", "mh18", "wnacg", "hcomic", "hot_manga", "picacg",
+        // 2026-12-28 实测：搜索"海贼王"返回成人同人，纳入硬过滤（与桌面端一致）
+        "manwaba", "jcomic"
     ));
     private static final String[] BLOCKED_WORDS = {
         "18漫画", "紳士", "禁漫", "热辣", "成人", "hentai", "porn"
     };
-    private static final Set<String> FIRST_BATCH = new HashSet<>(Arrays.asList("manga_dex", "copy_manga"));
+    /** 2026-12-28 实测当前环境不可用/不完整的源，默认停用（源管理面板仍可手动开启） */
+    private static final Set<String> DEFAULT_DISABLED_KEYS = new HashSet<>(Arrays.asList(
+        "baozi", "ikmmh", "shonen_jump_plus", "ykmh", "manhuagui",
+        "mh1234", "ccc", "mxs", "manhuaren", "comic_walker", "happy",
+        "komiic", "lanraragi", "komga", "kavita", "copy_manga_multi_accounts"
+    ));
+    /** 首选顺序（同时决定源选择器排序与失败自动切源顺序） */
+    private static final List<String> PREFERRED_ORDER = Arrays.asList(
+        "copy_manga", "mycomic", "goda", "comick", "zaimanhua", "manga_dex"
+    );
+    /** 默认启用源（也是全部停用时的兜底列表） */
+    private static final Set<String> FIRST_BATCH = new HashSet<>(PREFERRED_ORDER);
     private static final Pattern SAFE_FILE = Pattern.compile("^[A-Za-z0-9_.-]+\\.js$");
     private static final OkHttpClient HTTP = new OkHttpClient.Builder()
             .connectTimeout(12, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build();
@@ -144,14 +157,34 @@ public final class MangaSourceIndex {
         return out;
     }
 
-    public static List<MangaModels.SourceEntry> enabledEntries(boolean refresh) {
+    /** 显式设置优先；未显式设置过的官方源按 defaultDisabledKeys 默认停用（与桌面端一致） */
+    public static boolean isEnabled(MangaModels.SourceEntry e) {
         MangaStore store = MangaStore.get();
+        if (store.hasSourceEnabled(e.key)) return store.getSourceEnabled(e.key);
+        return e.custom || !DEFAULT_DISABLED_KEYS.contains(e.key.toLowerCase(Locale.ROOT));
+    }
+
+    /** 排序：preferredOrder 依次在前 → 自定义源 → 其余官方源（保持原相对顺序） */
+    public static <T extends MangaModels.SourceEntry> List<T> sortByPreference(List<T> list) {
+        int tail = PREFERRED_ORDER.size();
+        List<T> out = new ArrayList<>(list);
+        out.sort((a, b) -> {
+            int ia = PREFERRED_ORDER.indexOf(a.key);
+            int ib = PREFERRED_ORDER.indexOf(b.key);
+            int ra = ia >= 0 ? ia : (a.custom ? tail : tail + 1);
+            int rb = ib >= 0 ? ib : (b.custom ? tail : tail + 1);
+            return Integer.compare(ra, rb);
+        });
+        return out;
+    }
+
+    public static List<MangaModels.SourceEntry> enabledEntries(boolean refresh) {
         List<MangaModels.SourceEntry> all = allEntries(refresh);
         List<MangaModels.SourceEntry> on = new ArrayList<>();
-        for (MangaModels.SourceEntry e : all) if (store.getSourceEnabled(e.key)) on.add(e);
-        if (!on.isEmpty()) return on;
+        for (MangaModels.SourceEntry e : all) if (isEnabled(e)) on.add(e);
+        if (!on.isEmpty()) return sortByPreference(on);
         for (MangaModels.SourceEntry e : all) if (FIRST_BATCH.contains(e.key)) on.add(e);
-        return on;
+        return sortByPreference(on);
     }
 
     public static List<MangaModels.SourceEntry> allItems() {
@@ -159,16 +192,16 @@ public final class MangaSourceIndex {
         List<MangaModels.SourceEntry> custom = store.getCustomSources();
         Set<String> customKeys = new HashSet<>();
         for (MangaModels.SourceEntry e : custom) {
-            e.enabled = store.getSourceEnabled(e.key);
+            e.enabled = isEnabled(e);
             customKeys.add(e.key);
         }
         List<MangaModels.SourceEntry> out = new ArrayList<>(custom);
         for (MangaModels.SourceEntry e : entries(false)) {
             if (customKeys.contains(e.key)) continue;
-            e.enabled = store.getSourceEnabled(e.key);
+            e.enabled = isEnabled(e);
             out.add(e);
         }
-        return out;
+        return sortByPreference(out);
     }
 
     public static String className(String js) {

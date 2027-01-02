@@ -29,6 +29,47 @@ public final class MangaJSRuntime {
             Pattern.compile("base_url\\s*:\\s*\\{[^}]*default\\s*:\\s*['\"]([A-Za-z0-9.-]+)['\"]");
     private static final Pattern STATIC_HOST_RE =
             Pattern.compile("defaultApiUrl\\s*=\\s*['\"]([A-Za-z0-9.-]+)['\"]");
+    /** 与桌面端 VeneraJSRuntime 同款：JS 侧展开 onImageLoad 回退链与缩略图请求头
+     *  （onLoadFailed 是函数，JSON 序列化会丢，必须在 JS 侧展开） */
+    private static final String HOST_HELPERS =
+        "globalThis.__aceImageChain = function (url, comicId, epId) {\n" +
+        "  if (!__mangaPlugin.comic || typeof __mangaPlugin.comic.onImageLoad !== 'function') {\n" +
+        "    return Promise.resolve([]);\n" +
+        "  }\n" +
+        "  return Promise.resolve(__mangaPlugin.comic.onImageLoad(url, comicId, epId)).then(function (cfg) {\n" +
+        "    var out = [];\n" +
+        "    var n = 0;\n" +
+        "    while (cfg && n < 4) {\n" +
+        "      out.push({ url: cfg.url || url, headers: cfg.headers || {} });\n" +
+        "      if (typeof cfg.onLoadFailed !== 'function') break;\n" +
+        "      cfg = cfg.onLoadFailed();\n" +
+        "      n++;\n" +
+        "    }\n" +
+        "    return out;\n" +
+        "  });\n" +
+        "};\n" +
+        "globalThis.__aceThumbConfig = function (url) {\n" +
+        "  if (!__mangaPlugin.comic || typeof __mangaPlugin.comic.onThumbnailLoad !== 'function') {\n" +
+        "    return Promise.resolve({});\n" +
+        "  }\n" +
+        "  return Promise.resolve(__mangaPlugin.comic.onThumbnailLoad(url)).then(function (cfg) {\n" +
+        "    return cfg ? { url: cfg.url || url, headers: cfg.headers || {} } : { url: url, headers: {} };\n" +
+        "  });\n" +
+        "};\n" +
+        "globalThis.__aceSearchDefaultOptions = function () {\n" +
+        "  var list = (__mangaPlugin.search && __mangaPlugin.search.optionList) || __mangaPlugin.optionList || [];\n" +
+        "  return list.map(function (it) {\n" +
+        "    if (typeof it === 'string') return it.split('-')[0];\n" +
+        "    if (it && typeof it === 'object') {\n" +
+        "      if (typeof it.default === 'string') return it.default;\n" +
+        "      var opts = it.options || [];\n" +
+        "      var first = opts[0];\n" +
+        "      if (typeof first === 'string') return first.split('-')[0];\n" +
+        "      if (first && typeof first === 'object' && first.value !== undefined) return String(first.value);\n" +
+        "    }\n" +
+        "    return '';\n" +
+        "  });\n" +
+        "};";
 
     private final String key;
     private final ExecutorService executor;
@@ -61,6 +102,7 @@ public final class MangaJSRuntime {
             ctx.evaluate("var __mangaOut = null; var __mangaErr = null;", "manga_init.js");
             ctx.evaluate(js, key + ".js");
             ctx.evaluate("__mangaPlugin = new " + className + "();", "manga_new.js");
+            ctx.evaluate(HOST_HELPERS, "manga_host_helpers.js");
             callOwner("__mangaPlugin", "init", "[]", false);
             // 5) 插件声明的默认 API 域名，供 http 桥 DNS 失败兜底
             Matcher hm = DEFAULT_HOST_RE.matcher(js);
@@ -193,7 +235,46 @@ public final class MangaJSRuntime {
     }
 
     public String imageConfig(String url) throws Exception {
+        return imageConfig(url, "", "");
+    }
+
+    public String imageConfig(String url, String comicId, String epId) throws Exception {
         return callPath(java.util.Arrays.asList("comic", "onImageLoad"),
-                java.util.Collections.singletonList(url), true);
+                java.util.Arrays.asList(url, comicId, epId), true);
+    }
+
+    /** 搜索选项缺省值：取插件 search.optionList 每项首选项值，避免 undefined 拼进 URL 导致 400 */
+    public List<String> searchDefaultOptions() {
+        try {
+            String raw = callOwner("globalThis", "__aceSearchDefaultOptions", "[]", true);
+            if (raw == null || raw.isEmpty() || "null".equals(raw)) return new ArrayList<>();
+            org.json.JSONArray a = new org.json.JSONArray(raw);
+            List<String> out = new ArrayList<>();
+            for (int i = 0; i < a.length(); i++) {
+                String s = a.optString(i, "");
+                out.add(s == null ? "" : s);
+            }
+            return out;
+        } catch (Exception e) { return new ArrayList<>(); }
+    }
+
+    /** 展开 comic.onImageLoad 的完整回退链（首项 + onLoadFailed 逐档，最多 4 档） */
+    public org.json.JSONArray imageConfigChain(String url, String comicId, String epId) {
+        try {
+            String args = new org.json.JSONArray(java.util.Arrays.asList(url, comicId, epId)).toString();
+            String raw = callOwner("globalThis", "__aceImageChain", args, true);
+            if (raw == null || raw.isEmpty() || "null".equals(raw)) return new org.json.JSONArray();
+            return new org.json.JSONArray(raw);
+        } catch (Exception e) { return new org.json.JSONArray(); }
+    }
+
+    /** 缩略图/封面请求头：优先 comic.onThumbnailLoad(url) */
+    public JSONObject thumbnailConfig(String url) {
+        try {
+            String args = new org.json.JSONArray(java.util.Collections.singletonList(url)).toString();
+            String raw = callOwner("globalThis", "__aceThumbConfig", args, true);
+            if (raw == null || raw.isEmpty() || "null".equals(raw)) return new JSONObject();
+            return new JSONObject(raw);
+        } catch (Exception e) { return new JSONObject(); }
     }
 }

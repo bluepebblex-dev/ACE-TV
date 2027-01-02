@@ -20,8 +20,11 @@ import com.bumptech.glide.load.model.GlideUrl;
 import com.bumptech.glide.load.model.LazyHeaders;
 import com.bumptech.glide.request.RequestOptions;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** 漫画模块公共 UI 工具 + 带 headers 的图片加载器（Glide） */
 public final class MangaUI {
@@ -109,46 +112,83 @@ public final class MangaUI {
         return new GlideUrl(page.url, b.build());
     }
 
-    /** 加载漫画图片；失败时按 onImageLoad 配置兜底重试一次 */
-    public static void loadImage(final Context c, final ImageView iv, final MangaModels.Page page,
-                                 final String sourceKey, final Runnable onDone) {
-        if (iv == null || page == null || page.url == null || page.url.isEmpty()) {
-            if (onDone != null) onDone.run();
-            return;
-        }
-        final RequestOptions opt = new RequestOptions()
+    private static RequestOptions imageOptions() {
+        return new RequestOptions()
                 .fitCenter()
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
                 .placeholder(new ColorDrawable(0xFF1C2230))
                 .error(new ColorDrawable(0xFF3A2024));
-        Glide.with(c).load(glideUrl(page)).apply(opt)
-                .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
-                    @Override
-                    public boolean onResourceReady(android.graphics.drawable.Drawable r, Object model,
-                                                   com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
-                                                   com.bumptech.glide.load.DataSource ds, boolean first) {
-                        if (onDone != null) onDone.run();
-                        return false;
-                    }
-
-                    @Override
-                    public boolean onLoadFailed(com.bumptech.glide.load.engine.GlideException e, Object model,
-                                                com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
-                                                boolean isFirstResource) {
-                        new Thread(() -> {
-                            final MangaModels.Page cfg = MangaService.get().imageConfig(sourceKey, page.url);
-                            if (c instanceof android.app.Activity) {
-                                ((android.app.Activity) c).runOnUiThread(() -> retry(c, iv, cfg, opt, onDone));
-                            }
-                        }).start();
-                        return true;
-                    }
-                }).into(iv);
     }
 
-    private static void retry(Context c, ImageView iv, MangaModels.Page cfg,
-                              RequestOptions opt, Runnable onDone) {
-        Glide.with(c).load(glideUrl(cfg)).apply(opt)
+    private static String dedupKey(MangaModels.Page p) {
+        StringBuilder sb = new StringBuilder(p.url);
+        if (p.headers != null) {
+            List<String> keys = new ArrayList<>(p.headers.keySet());
+            java.util.Collections.sort(keys);
+            for (String k : keys) sb.append('|').append(k).append(':').append(p.headers.get(k));
+        }
+        return sb.toString();
+    }
+
+    private static void addCandidate(List<MangaModels.Page> out, Set<String> seen, MangaModels.Page p) {
+        if (p == null || p.url == null || p.url.isEmpty()) return;
+        String k = dedupKey(p);
+        if (seen.add(k)) out.add(p);
+    }
+
+    private static void postToUi(Context c, Runnable r) {
+        if (c instanceof android.app.Activity) ((android.app.Activity) c).runOnUiThread(r);
+        else r.run();
+    }
+
+    /** 加载漫画图片；先取插件 onImageLoad 回退链（compressed ↔ original），逐档兜底 */
+    public static void loadImage(final Context c, final ImageView iv, final MangaModels.Page page,
+                                 final String sourceKey, final Runnable onDone) {
+        loadImage(c, iv, page, sourceKey, "", "", onDone);
+    }
+
+    public static void loadImage(final Context c, final ImageView iv, final MangaModels.Page page,
+                                 final String sourceKey, final String comicId, final String epId,
+                                 final Runnable onDone) {
+        if (iv == null || page == null || page.url == null || page.url.isEmpty()) {
+            if (onDone != null) onDone.run();
+            return;
+        }
+        new Thread(() -> {
+            List<MangaModels.Page> chain = MangaService.get().imageConfigChain(sourceKey, page.url, comicId, epId);
+            List<MangaModels.Page> candidates = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
+            // 带防盗链头的插件配置排前面，避免先裸请求吃一次 403
+            for (MangaModels.Page cp : chain) addCandidate(candidates, seen, cp);
+            addCandidate(candidates, seen, MangaService.withDefaultHeaders(sourceKey, page));
+            postToUi(c, () -> tryAt(c, iv, candidates, 0, imageOptions(), onDone));
+        }).start();
+    }
+
+    /** 封面/缩略图：经 comic.onThumbnailLoad + 宿主默认防盗链头 */
+    public static void loadCover(final Context c, final ImageView iv, final String url,
+                                 final String sourceKey, final Runnable onDone) {
+        if (iv == null || url == null || url.isEmpty()) {
+            if (onDone != null) onDone.run();
+            return;
+        }
+        new Thread(() -> {
+            Map<String, String> headers = MangaService.get().thumbnailHeaders(sourceKey, url);
+            MangaModels.Page p = MangaService.withDefaultHeaders(sourceKey, new MangaModels.Page(url, headers));
+            List<MangaModels.Page> list = new ArrayList<>();
+            list.add(p);
+            postToUi(c, () -> tryAt(c, iv, list, 0, imageOptions(), onDone));
+        }).start();
+    }
+
+    private static void tryAt(final Context c, final ImageView iv, final List<MangaModels.Page> list,
+                              final int idx, final RequestOptions opt, final Runnable onDone) {
+        if (idx >= list.size()) {
+            iv.setImageDrawable(new ColorDrawable(0xFF3A2024));
+            if (onDone != null) onDone.run();
+            return;
+        }
+        Glide.with(c).load(glideUrl(list.get(idx))).apply(opt)
                 .listener(new com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable>() {
                     @Override
                     public boolean onResourceReady(android.graphics.drawable.Drawable r, Object model,
@@ -161,8 +201,7 @@ public final class MangaUI {
                     public boolean onLoadFailed(com.bumptech.glide.load.engine.GlideException e, Object model,
                                                 com.bumptech.glide.request.target.Target<android.graphics.drawable.Drawable> target,
                                                 boolean isFirstResource) {
-                        iv.setImageDrawable(new ColorDrawable(0xFF3A2024));
-                        if (onDone != null) onDone.run();
+                        tryAt(c, iv, list, idx + 1, opt, onDone);
                         return true;
                     }
                 }).into(iv);
@@ -170,7 +209,7 @@ public final class MangaUI {
 
     public static void preload(Context c, MangaModels.Page page) {
         if (c == null || page == null || page.url == null || page.url.isEmpty()) return;
-        Glide.with(c).load(glideUrl(page))
+        Glide.with(c).load(glideUrl(MangaService.withDefaultHeaders("", page)))
                 .diskCacheStrategy(DiskCacheStrategy.ALL).preload();
     }
 }
