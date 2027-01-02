@@ -92,9 +92,13 @@ public final class MangaService {
             if (n++ >= Math.max(1, maxAttempts)) break;
             try {
                 List<MangaModels.ExploreSection> secs = exploreSections(e.key, 1);
-                if (!secs.isEmpty()) { res.data = secs; res.usedKey = e.key; return res; }
+                int total = 0;
+                for (MangaModels.ExploreSection sec : secs) if (sec.comics != null) total += sec.comics.size();
+                if (total > 0) { res.data = secs; res.usedKey = e.key; return res; }
                 res.failures.add(e.key + ": 返回空结果");
+                android.util.Log.w("MangaExplore", e.key + ": 返回空结果 sections=" + secs.size());
             } catch (Exception ex) {
+                android.util.Log.w("MangaExplore", e.key + ": " + shortError(ex), ex);
                 res.failures.add(e.key + ": " + shortError(ex));
             }
         }

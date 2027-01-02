@@ -83,6 +83,7 @@ public final class MangaJSBridge {
                 Object value = MangaJSBridge.this.sync(method, p);
                 return jsonEncode(value);
             } catch (Throwable t) {
+                android.util.Log.w("MangaBridge", "sync " + method + " failed: " + t);
                 return "null";
             }
         }
@@ -94,6 +95,7 @@ public final class MangaJSBridge {
                 Object value = MangaJSBridge.this.async(method, p);
                 return value == null ? "null" : jsonEncode(value);
             } catch (Throwable t) {
+                android.util.Log.w("MangaBridge", "async " + method + " failed: " + t);
                 throw new RuntimeException(t.getMessage() == null ? String.valueOf(t) : t.getMessage());
             }
         }

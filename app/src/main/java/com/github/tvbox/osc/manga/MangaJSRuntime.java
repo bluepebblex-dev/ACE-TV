@@ -86,7 +86,7 @@ public final class MangaJSRuntime {
         run(() -> {
             QuickJsRuntime.ensureInitialized();
             ctx = QuickJSContext.create();
-            ctx.setConsole(s -> {});
+            ctx.setConsole(s -> android.util.Log.d("MangaJS", String.valueOf(s)));
             bridge = new MangaJSBridge(ctx, key, store);
             // 1) 绑定 __nativeSync / __nativeAsync
             bridge.installAdapter();
@@ -103,13 +103,14 @@ public final class MangaJSRuntime {
             ctx.evaluate(js, key + ".js");
             ctx.evaluate("__mangaPlugin = new " + className + "();", "manga_new.js");
             ctx.evaluate(HOST_HELPERS, "manga_host_helpers.js");
-            callOwner("__mangaPlugin", "init", "[]", false);
             // 5) 插件声明的默认 API 域名，供 http 桥 DNS 失败兜底
             Matcher hm = DEFAULT_HOST_RE.matcher(js);
             if (!hm.find()) hm = STATIC_HOST_RE.matcher(js);
             if (hm.find()) bridge.setDefaultAPIHost(hm.group(1));
             return null;
         });
+        // init 必须在 run() 之外调用：executor 是单线程，run 内再调 callOwner->run 会自等待死锁
+        callOwner("__mangaPlugin", "init", "[]", false);
     }
 
     public String key() { return key; }

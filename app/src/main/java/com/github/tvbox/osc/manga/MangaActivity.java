@@ -243,12 +243,19 @@ public final class MangaActivity extends Activity {
                 MangaStore.get().setPreferredSource(sourceKey);
             }
             final String failMsg = r.failures.isEmpty() ? "" : " · 已切源: " + MangaUI.join(r.failures, " / ");
+            StringBuilder dbg = new StringBuilder();
+            for (MangaModels.ExploreSection sec : sections)
+                dbg.append("[").append(sec.title).append(":").append(sec.comics == null ? -1 : sec.comics.size()).append("]");
+            android.util.Log.d("MangaExplore", "loadExplore done source=" + sourceKey
+                    + " sections=" + sections.size() + " " + dbg + " failures=" + r.failures);
             runOnUiThread(() -> {
                 updateSourceLabel();
                 renderSectionBar();
                 applyCurrentSection();
                 if (sections.isEmpty()) setStatus("探索失败" + failMsg, true);
                 else if (!r.failures.isEmpty()) setStatus("自动切换到 " + sourceKey + failMsg, true);
+                else if (!sections.isEmpty() && sections.get(0).comics != null && sections.get(0).comics.isEmpty())
+                    setStatus("当前分区无结果，试试切换漫画源", true);
                 else setStatus("", false);
             });
         }, null);
